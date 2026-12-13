@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DatabaseHelperTest.java (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>DatabaseHelperTest.java</h1><p>Enhanced version. Path: app/src/androidTest/java/com/mobile2app/weighttracker/DatabaseHelperTest.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import androidx.test.core.app.ApplicationProvider;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.List;
+
+// Runs on an emulator or a device. Each test starts with an empty in memory database.
+@RunWith(AndroidJUnit4.class)
+public class DatabaseHelperTest {
+
+    private static final String MIGRATION_DB = &quot;migration_test.db&quot;;
+
+    private Context context;
+    private DatabaseHelper db;
+
+    @Before
+    public void setUp() {
+        context = ApplicationProvider.getApplicationContext();
+        db = new DatabaseHelper(context, null);
+    }
+
+    @After
+    public void tearDown() {
+        db.close();
+        context.deleteDatabase(MIGRATION_DB);
+    }
+
+    @Test
+    public void createUser_thenLoginWorks() {
+        long id = db.createUser(&quot;sam&quot;, &quot;password1&quot;);
+        assertTrue(id &gt; 0);
+        assertEquals(id, db.checkLogin(&quot;sam&quot;, &quot;password1&quot;));
+    }
+
+    @Test
+    public void login_failsWithWrongPasswordOrUnknownUser() {
+        db.createUser(&quot;sam&quot;, &quot;password1&quot;);
+        assertEquals(-1, db.checkLogin(&quot;sam&quot;, &quot;password2&quot;));
+        assertEquals(-1, db.checkLogin(&quot;nobody&quot;, &quot;password1&quot;));
+    }
+
+    @Test
+    public void createUser_refusesADuplicateUsername() {
+        db.createUser(&quot;sam&quot;, &quot;password1&quot;);
+        assertEquals(-1, db.createUser(&quot;sam&quot;, &quot;another123&quot;));
+    }
+
+    @Test
+    public void newAccounts_useTheCurrentHashVersion() {
+        long id = db.createUser(&quot;sam&quot;, &quot;password1&quot;);
+        assertEquals(PasswordHasher.CURRENT_VERSION, hashVersionOf(id));
+    }
+
+    @Test
+    public void oldAccount_isMovedToTheCurrentHashAfterLogin() {
+        String salt = PasswordHasher.generateSalt();
+        ContentValues values = new ContentValues();
+        values.put(&quot;username&quot;, &quot;legacy&quot;);
+        values.put(&quot;salt&quot;, salt);
+        values.put(&quot;password_hash&quot;, PasswordHasher.hash(&quot;password1&quot;, salt, PasswordHasher.VERSION_SHA256));
+        values.put(&quot;hash_version&quot;, PasswordHasher.VERSION_SHA256);
+        long id = db.getWritableDatabase().insert(&quot;users&quot;, null, values);
+
+        assertEquals(id, db.checkLogin(&quot;legacy&quot;, &quot;password1&quot;));
+        assertEquals(PasswordHasher.CURRENT_VERSION, hashVersionOf(id));
+        // the new hash works for the next login too
+        assertEquals(id, db.checkLogin(&quot;legacy&quot;, &quot;password1&quot;));
+    }
+
+    @Test
+    public void weights_belongToTheirOwnUser() {
+        long a = db.createUser(&quot;anna&quot;, &quot;password1&quot;);
+        long b = db.createUser(&quot;ben&quot;, &quot;password1&quot;);
+        assertTrue(db.addWeight(a, &quot;01/01/2026&quot;, 150));
+        assertTrue(db.addWeight(b, &quot;01/01/2026&quot;, 200));
+
+        List&lt;WeightEntry&gt; annasEntries = db.getWeights(a);
+        assertEquals(1, annasEntries.size());
+        assertEquals(150, annasEntries.get(0).getWeight(), 0.001);
+    }
+
+    @Test
+    public void oneUserCannotChangeOrDeleteAnotherUsersEntry() {
+        long a = db.createUser(&quot;anna&quot;, &quot;password1&quot;);
+        long b = db.createUser(&quot;ben&quot;, &quot;password1&quot;);
+        db.addWeight(a, &quot;01/01/2026&quot;, 150);
+        long annasEntry = db.getWeights(a).get(0).getId();
+
+        assertFalse(db.updateWeight(b, annasEntry, &quot;01/02/2026&quot;, 99));
+        assertFalse(db.deleteWeight(b, annasEntry));
+        assertEquals(150, db.getWeights(a).get(0).getWeight(), 0.001);
+
+        assertTrue(db.updateWeight(a, annasEntry, &quot;01/02/2026&quot;, 149));
+        assertTrue(db.deleteWeight(a, annasEntry));
+        assertEquals(0, db.getWeights(a).size());
+    }
+
+    @Test
+    public void database_refusesWeightsOutOfRange() {
+        long a = db.createUser(&quot;anna&quot;, &quot;password1&quot;);
+        assertFalse(db.addWeight(a, &quot;01/01/2026&quot;, -5));
+        assertFalse(db.addWeight(a, &quot;01/01/2026&quot;, 0));
+        assertFalse(db.addWeight(a, &quot;01/01/2026&quot;, InputValidator.MAX_WEIGHT));
+        assertFalse(db.addWeight(a, &quot;01/01/2026&quot;, Double.NaN));
+        assertFalse(db.setGoal(a, -1));
+
+        db.addWeight(a, &quot;01/01/2026&quot;, 150);
+        long entry = db.getWeights(a).get(0).getId();
+        assertFalse(db.updateWeight(a, entry, &quot;01/01/2026&quot;, -5));
+    }
+
+    @Test
+    public void database_refusesEntriesForAUserThatDoesNotExist() {
+        assertFalse(db.addWeight(9999, &quot;01/01/2026&quot;, 150));
+        assertFalse(db.setGoal(9999, 150));
+    }
+
+    @Test
+    public void goal_canBeSetAndReplaced() {
+        long a = db.createUser(&quot;anna&quot;, &quot;password1&quot;);
+        assertNull(db.getGoal(a));
+        assertTrue(db.setGoal(a, 160));
+        assertTrue(db.setGoal(a, 155));
+        assertEquals(155, db.getGoal(a), 0.001);
+    }
+
+    @Test
+    public void deletingAUser_removesTheirEntriesAndGoal() {
+        long a = db.createUser(&quot;anna&quot;, &quot;password1&quot;);
+        db.addWeight(a, &quot;01/01/2026&quot;, 150);
+        db.setGoal(a, 140);
+
+        db.getWritableDatabase().delete(&quot;users&quot;, &quot;id = ?&quot;, new String[]{String.valueOf(a)});
+
+        assertEquals(0, db.getWeights(a).size());
+        assertNull(db.getGoal(a));
+    }
+
+    @Test
+    public void upgradeFromVersion1_keepsDataAndDropsOnlyInvalidRows() {
+        // Build a database the way version 1 of the app made it.
+        SQLiteDatabase old = context.openOrCreateDatabase(MIGRATION_DB, Context.MODE_PRIVATE, null);
+        old.execSQL(&quot;CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, &quot;
+                + &quot;salt TEXT NOT NULL, password_hash TEXT NOT NULL, phone TEXT)&quot;);
+        old.execSQL(&quot;CREATE TABLE weights (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, &quot;
+                + &quot;date TEXT NOT NULL, weight REAL NOT NULL)&quot;);
+        old.execSQL(&quot;CREATE TABLE goals (user_id INTEGER PRIMARY KEY, goal_weight REAL NOT NULL)&quot;);
+
+        String salt = PasswordHasher.generateSalt();
+        String hash = PasswordHasher.hash(&quot;password1&quot;, salt, PasswordHasher.VERSION_SHA256);
+        old.execSQL(&quot;INSERT INTO users (id, username, salt, password_hash, phone) VALUES (1, &#x27;anna&#x27;, ?, ?, &#x27;5551234&#x27;)&quot;,
+                new Object[]{salt, hash});
+        old.execSQL(&quot;INSERT INTO weights (user_id, date, weight) VALUES (1, &#x27;01/01/2026&#x27;, 150)&quot;);
+        old.execSQL(&quot;INSERT INTO weights (user_id, date, weight) VALUES (1, &#x27;01/02/2026&#x27;, -20)&quot;);   // out of range
+        old.execSQL(&quot;INSERT INTO weights (user_id, date, weight) VALUES (77, &#x27;01/01/2026&#x27;, 180)&quot;);  // no such user
+        old.execSQL(&quot;INSERT INTO goals (user_id, goal_weight) VALUES (1, 140)&quot;);
+        old.setVersion(1);
+        old.close();
+
+        // Opening it with the current helper runs the upgrade.
+        DatabaseHelper upgraded = new DatabaseHelper(context, MIGRATION_DB);
+        try {
+            // the old account still logs in, and its data is still there
+            long id = upgraded.checkLogin(&quot;anna&quot;, &quot;password1&quot;);
+            assertEquals(1, id);
+            assertEquals(&quot;5551234&quot;, upgraded.getPhone(id));
+            assertEquals(140, upgraded.getGoal(id), 0.001);
+
+            List&lt;WeightEntry&gt; entries = upgraded.getWeights(id);
+            assertEquals(1, entries.size());
+            assertEquals(150, entries.get(0).getWeight(), 0.001);
+
+            // the new rules are in force after the upgrade
+            assertFalse(upgraded.addWeight(77, &quot;01/01/2026&quot;, 180));
+        } finally {
+            upgraded.close();
+        }
+    }
+
+    private int hashVersionOf(long userId) {
+        try (Cursor cursor = db.getReadableDatabase().rawQuery(
+                &quot;SELECT hash_version FROM users WHERE id = ?&quot;, new String[]{String.valueOf(userId)})) {
+            assertTrue(cursor.moveToFirst());
+            return cursor.getInt(0);
+        }
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

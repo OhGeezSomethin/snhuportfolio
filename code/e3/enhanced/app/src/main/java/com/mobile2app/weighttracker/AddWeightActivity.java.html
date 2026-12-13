@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AddWeightActivity.java (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>AddWeightActivity.java</h1><p>Enhanced version. Path: app/src/main/java/com/mobile2app/weighttracker/AddWeightActivity.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import android.os.Bundle;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+// Adds a new weight entry, or edits an existing one when opened from a grid row.
+public class AddWeightActivity extends AppCompatActivity {
+
+    // Keys for the entry being edited. Missing keys mean a new entry is being added.
+    public static final String EXTRA_ENTRY_ID = &quot;entry_id&quot;;
+    public static final String EXTRA_DATE = &quot;date&quot;;
+    public static final String EXTRA_WEIGHT = &quot;weight&quot;;
+
+    private DatabaseHelper db;
+    private long userId;
+    private long entryId;
+    private EditText dateField;
+    private EditText weightField;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_add_weight);
+
+        db = new DatabaseHelper(this);
+        userId = getIntent().getLongExtra(MainActivity.EXTRA_USER_ID, -1);
+        entryId = getIntent().getLongExtra(EXTRA_ENTRY_ID, -1);
+        dateField = findViewById(R.id.et_date);
+        weightField = findViewById(R.id.et_weight);
+
+        // Editing: show the saved values and change the title.
+        if (entryId != -1) {
+            ((TextView) findViewById(R.id.tv_add_title)).setText(R.string.edit_weight_title);
+            dateField.setText(getIntent().getStringExtra(EXTRA_DATE));
+            weightField.setText(String.valueOf(getIntent().getDoubleExtra(EXTRA_WEIGHT, 0)));
+        }
+
+        findViewById(R.id.btn_save_weight).setOnClickListener(v -&gt; saveEntry());
+        findViewById(R.id.btn_cancel_weight).setOnClickListener(v -&gt; finish());
+    }
+
+    // Create or Update: saves the entry, then checks whether the goal was reached.
+    private void saveEntry() {
+        String date = dateField.getText().toString().trim();
+        String weightText = weightField.getText().toString().trim();
+        if (date.isEmpty() || weightText.isEmpty()) {
+            showMessage(R.string.toast_enter_date_weight);
+            return;
+        }
+
+        double weight;
+        try {
+            weight = Double.parseDouble(weightText);
+        } catch (NumberFormatException e) {
+            showMessage(R.string.toast_enter_date_weight);
+            return;
+        }
+
+        // Check the values before they reach the database.
+        if (!InputValidator.isValidDate(date)) {
+            showMessage(R.string.toast_invalid_date);
+            return;
+        }
+        if (!InputValidator.isValidWeight(weight)) {
+            showMessage(R.string.toast_invalid_weight);
+            return;
+        }
+
+        boolean saved = (entryId == -1)
+                ? db.addWeight(userId, date, weight)
+                : db.updateWeight(userId, entryId, date, weight);
+        if (!saved) {
+            showMessage(R.string.toast_save_failed);
+            return;
+        }
+
+        SmsHelper.sendIfGoalReached(this, db, userId, weight);
+        finish();
+    }
+
+    private void showMessage(int messageId) {
+        Toast.makeText(this, messageId, Toast.LENGTH_SHORT).show();
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

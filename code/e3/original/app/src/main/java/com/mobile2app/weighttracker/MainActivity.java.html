@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MainActivity.java (original) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>MainActivity.java</h1><p>Original version. Path: app/src/main/java/com/mobile2app/weighttracker/MainActivity.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import android.content.Intent;
+import android.os.Bundle;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// Grid screen. Shows the signed in user&#x27;s weight entries from the database.
+public class MainActivity extends AppCompatActivity implements WeightAdapter.RowActionListener {
+
+    // Key used to pass the signed in user&#x27;s id between screens.
+    public static final String EXTRA_USER_ID = &quot;user_id&quot;;
+
+    private DatabaseHelper db;
+    private long userId;
+    private final List&lt;WeightEntry&gt; entries = new ArrayList&lt;&gt;();
+    private WeightAdapter adapter;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        db = new DatabaseHelper(this);
+        userId = getIntent().getLongExtra(EXTRA_USER_ID, -1);
+
+        adapter = new WeightAdapter(entries, this);
+        RecyclerView recyclerView = findViewById(R.id.rv_weight_grid);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        recyclerView.setAdapter(adapter);
+
+        findViewById(R.id.fab_add_weight).setOnClickListener(v -&gt;
+                startActivity(createIntent(AddWeightActivity.class)));
+        findViewById(R.id.btn_set_goal).setOnClickListener(v -&gt;
+                startActivity(createIntent(GoalWeightActivity.class)));
+        findViewById(R.id.btn_notifications).setOnClickListener(v -&gt;
+                startActivity(createIntent(SmsPermissionActivity.class)));
+    }
+
+    // Reload the grid every time this screen comes back into view.
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshGrid();
+    }
+
+    // Delete button on a row.
+    @Override
+    public void onDelete(WeightEntry entry) {
+        db.deleteWeight(entry.getId());
+        refreshGrid();
+    }
+
+    // Tapping a row opens the add screen filled in with that entry.
+    @Override
+    public void onEdit(WeightEntry entry) {
+        Intent intent = createIntent(AddWeightActivity.class);
+        intent.putExtra(AddWeightActivity.EXTRA_ENTRY_ID, entry.getId());
+        intent.putExtra(AddWeightActivity.EXTRA_DATE, entry.getDate());
+        intent.putExtra(AddWeightActivity.EXTRA_WEIGHT, entry.getWeight());
+        startActivity(intent);
+    }
+
+    // Read: pulls the user&#x27;s entries from the database into the grid.
+    private void refreshGrid() {
+        entries.clear();
+        entries.addAll(db.getWeights(userId));
+        adapter.notifyDataSetChanged();
+    }
+
+    // Builds an intent for another screen that carries the user id.
+    private Intent createIntent(Class&lt;?&gt; screen) {
+        Intent intent = new Intent(this, screen);
+        intent.putExtra(EXTRA_USER_ID, userId);
+        return intent;
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProjectTwo.cpp (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../index.html">Self Assessment</a><a href="../../../enhancement1.html">Enhancement One</a><a href="../../../enhancement2.html">Enhancement Two</a><a href="../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../enhancement2.html">Back to Enhancement Two</a></p><h1>ProjectTwo.cpp</h1><p>Enhanced version. Path: ProjectTwo.cpp</p><pre><code class="language-cpp">// ProjectTwo.cpp
+// ABCU course planner.
+//
+// Loads courses from a comma separated file into a binary search tree (see
+// CourseTree.h), prints one course with its prerequisites, and prints every
+// course in order of course number.
+
+#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;fstream&gt;
+#include &lt;sstream&gt;
+#include &lt;string&gt;
+#include &lt;unordered_set&gt;
+#include &lt;utility&gt;
+
+#include &quot;CourseTree.h&quot;
+
+using namespace std;
+
+// Removes spaces, tabs, and line ending characters from both ends of a string.
+// Files saved on Windows end each line with \r, which would otherwise become part
+// of the last field and break the prerequisite check.
+string trim(const string&amp; text) {
+    const string whitespace = &quot; \t\r\n&quot;;
+    size_t start = text.find_first_not_of(whitespace);
+    if (start == string::npos) {
+        return &quot;&quot;;
+    }
+    size_t end = text.find_last_not_of(whitespace);
+    return text.substr(start, end - start + 1);
+}
+
+// Splits one line of the file on commas and trims every field
+vector&lt;string&gt; splitLine(const string&amp; line) {
+    vector&lt;string&gt; tokens;
+    stringstream ss(line);
+    string token;
+    while (getline(ss, token, &#x27;,&#x27;)) {
+        tokens.push_back(trim(token));
+    }
+    return tokens;
+}
+
+// Loads courses from a file into the tree.
+// Returns true when at least one course was loaded. When it returns false, the
+// courses that were already loaded are left alone.
+bool loadCourses(const string&amp; fileName, CourseTree&amp; courses) {
+    ifstream courseFile(fileName);
+
+    // Check if file can be opened
+    if (!courseFile.is_open()) {
+        cout &lt;&lt; &quot;Error: file could not be opened&quot; &lt;&lt; endl;
+        return false;
+    }
+
+    // First pass: keep every valid line and collect all course numbers.
+    // A hash set makes each prerequisite check O(1) instead of searching a list.
+    vector&lt;vector&lt;string&gt;&gt; validLines;
+    unordered_set&lt;string&gt; knownCourseNumbers;
+    string line;
+    int lineNumber = 0;
+
+    while (getline(courseFile, line)) {
+        lineNumber++;
+
+        // Skip blank lines without an error
+        if (trim(line).empty()) {
+            continue;
+        }
+
+        vector&lt;string&gt; tokens = splitLine(line);
+
+        // Validate: must have a course number and a title
+        if (tokens.size() &lt; 2 || tokens[0].empty() || tokens[1].empty()) {
+            cout &lt;&lt; &quot;Error: line &quot; &lt;&lt; lineNumber &lt;&lt; &quot; is missing required fields, skipping&quot; &lt;&lt; endl;
+            continue;
+        }
+
+        knownCourseNumbers.insert(makeKey(tokens[0]));
+        validLines.push_back(tokens);
+    }
+    courseFile.close();
+
+    if (validLines.empty()) {
+        cout &lt;&lt; &quot;Error: no courses were found in the file&quot; &lt;&lt; endl;
+        return false;
+    }
+
+    // Loading a new file replaces the courses that were loaded before
+    courses.clear();
+
+    // Second pass: validate prerequisites and build the courses
+    for (const auto&amp; tokens : validLines) {
+        Course course;
+        course.courseNumber = tokens[0];
+        course.courseTitle = tokens[1];
+
+        // Prerequisites are the fields from index 2 onward
+        for (size_t i = 2; i &lt; tokens.size(); i++) {
+            // Skip empty fields (from trailing commas)
+            if (tokens[i].empty()) {
+                continue;
+            }
+
+            if (knownCourseNumbers.count(makeKey(tokens[i])) == 0) {
+                cout &lt;&lt; &quot;Error: prerequisite &quot; &lt;&lt; tokens[i] &lt;&lt; &quot; does not exist in file&quot; &lt;&lt; endl;
+            }
+            else {
+                course.prerequisites.push_back(tokens[i]);
+            }
+        }
+
+        // insert() refuses a course number that is already in the tree
+        if (!courses.insert(course)) {
+            cout &lt;&lt; &quot;Error: course &quot; &lt;&lt; course.courseNumber &lt;&lt; &quot; appears more than once, keeping the first&quot; &lt;&lt; endl;
+        }
+    }
+
+    cout &lt;&lt; &quot;Courses loaded&quot; &lt;&lt; endl;
+    return true;
+}
+
+// Prints a specific course&#x27;s information
+void printCourse(const CourseTree&amp; courses, const string&amp; courseNumber) {
+    const Course* result = courses.find(courseNumber);
+
+    if (result == nullptr) {
+        cout &lt;&lt; &quot;Course &quot; &lt;&lt; courseNumber &lt;&lt; &quot; not found&quot; &lt;&lt; endl;
+        return;
+    }
+
+    cout &lt;&lt; result-&gt;courseNumber &lt;&lt; &quot;, &quot; &lt;&lt; result-&gt;courseTitle &lt;&lt; endl;
+
+    if (result-&gt;prerequisites.empty()) {
+        cout &lt;&lt; &quot;Prerequisites: None&quot; &lt;&lt; endl;
+    }
+    else {
+        cout &lt;&lt; &quot;Prerequisites: &quot;;
+        for (size_t i = 0; i &lt; result-&gt;prerequisites.size(); i++) {
+            if (i &gt; 0) cout &lt;&lt; &quot;, &quot;;
+            cout &lt;&lt; result-&gt;prerequisites[i];
+        }
+        cout &lt;&lt; endl;
+    }
+}
+
+// Prints all courses in order of course number.
+// The tree keeps the courses in order, so no sorting is needed here.
+void printAllCourses(const CourseTree&amp; courses) {
+    if (courses.size() == 0) {
+        cout &lt;&lt; &quot;No courses loaded&quot; &lt;&lt; endl;
+        return;
+    }
+
+    cout &lt;&lt; &quot;Here is a sample schedule:&quot; &lt;&lt; endl;
+
+    courses.inOrder([](const Course&amp; course) {
+        cout &lt;&lt; course.courseNumber &lt;&lt; &quot;, &quot; &lt;&lt; course.courseTitle &lt;&lt; endl;
+        });
+}
+
+int main() {
+    CourseTree courses;
+    string menuChoice;
+    string fileName;
+    string courseNumber;
+
+    cout &lt;&lt; &quot;Welcome to course planner.&quot; &lt;&lt; endl;
+
+    // Main menu loop
+    while (menuChoice != &quot;9&quot;) {
+        cout &lt;&lt; endl;
+        cout &lt;&lt; &quot;1. Load Data Structure.&quot; &lt;&lt; endl;
+        cout &lt;&lt; &quot;2. Print Course List.&quot; &lt;&lt; endl;
+        cout &lt;&lt; &quot;3. Print Course.&quot; &lt;&lt; endl;
+        cout &lt;&lt; &quot;9. Exit&quot; &lt;&lt; endl;
+        cout &lt;&lt; &quot;What would you like to do? &quot;;
+
+        // Stop if the input ends (for example, the input stream is closed)
+        if (!(cin &gt;&gt; menuChoice)) {
+            break;
+        }
+
+        if (menuChoice == &quot;1&quot;) {
+            cout &lt;&lt; &quot;Enter filename: &quot;;
+            // read the whole line so a file name with spaces works
+            getline(cin &gt;&gt; ws, fileName);
+            loadCourses(fileName, courses);
+        }
+        else if (menuChoice == &quot;2&quot;) {
+            printAllCourses(courses);
+        }
+        else if (menuChoice == &quot;3&quot;) {
+            cout &lt;&lt; &quot;What course do you want to know about? &quot;;
+            cin &gt;&gt; courseNumber;
+            printCourse(courses, courseNumber);
+        }
+        // Handle invalid menu choices
+        else if (menuChoice != &quot;9&quot;) {
+            cout &lt;&lt; menuChoice &lt;&lt; &quot; is not a valid option.&quot; &lt;&lt; endl;
+        }
+    }
+
+    cout &lt;&lt; &quot;Thank you for using the course planner!&quot; &lt;&lt; endl;
+
+    return 0;
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

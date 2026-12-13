@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProjectTwo.cpp (original) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../index.html">Self Assessment</a><a href="../../../enhancement1.html">Enhancement One</a><a href="../../../enhancement2.html">Enhancement Two</a><a href="../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../enhancement2.html">Back to Enhancement Two</a></p><h1>ProjectTwo.cpp</h1><p>Original version. Path: ProjectTwo.cpp</p><pre><code class="language-cpp">#include &lt;iostream&gt;
+#include &lt;vector&gt;
+#include &lt;fstream&gt;
+#include &lt;sstream&gt;
+#include &lt;algorithm&gt;
+
+using namespace std;
+
+// Course struct to hold course information
+struct Course {
+    string courseNumber;
+    string courseTitle;
+    vector&lt;string&gt; prerequisites;
+};
+
+// Function to load courses from file into vector
+void loadCourses(string fileName, vector&lt;Course&gt;&amp; courseObjects) {
+    ifstream courseFile(fileName);
+
+    // Check if file can be opened
+    if (!courseFile.is_open()) {
+        std::cout &lt;&lt; &quot;Error: file could not be opened&quot; &lt;&lt; endl;
+        return;
+    }
+
+    vector&lt;string&gt; allCourseNumbers;
+    vector&lt;string&gt; allLines;
+    string line;
+
+    // First pass: collect all valid course numbers and store lines
+    while (getline(courseFile, line)) {
+        vector&lt;string&gt; tokens;
+        stringstream ss(line);
+        string token;
+
+        // Split line by comma
+        while (getline(ss, token, &#x27;,&#x27;)) {
+            tokens.push_back(token);
+        }
+
+        // Validate: must have at least 2 fields (courseNumber and title)
+        if (tokens.size() &lt; 2) {
+            std::cout &lt;&lt; &quot;Error: line is missing required fields, skipping&quot; &lt;&lt; endl;
+            continue;
+        }
+
+        allCourseNumbers.push_back(tokens[0]);
+        allLines.push_back(line);
+    }
+
+    // Second pass: validate prerequisites and build course objects
+    for (const auto&amp; currentLine : allLines) {
+        vector&lt;string&gt; tokens;
+        stringstream ss(currentLine);
+        string token;
+
+        // Split line by comma
+        while (getline(ss, token, &#x27;,&#x27;)) {
+            tokens.push_back(token);
+        }
+
+        // Create new course object
+        Course course;
+        course.courseNumber = tokens[0];
+        course.courseTitle = tokens[1];
+
+        // Process prerequisites (tokens from index 2 onward)
+        for (size_t i = 2; i &lt; tokens.size(); i++) {
+            // Skip empty tokens (from trailing commas)
+            if (tokens[i].empty()) {
+                continue;
+            }
+
+            // Check if prerequisite exists in allCourseNumbers
+            if (find(allCourseNumbers.begin(), allCourseNumbers.end(), tokens[i]) == allCourseNumbers.end()) {
+                std::cout &lt;&lt; &quot;Error: prerequisite &quot; &lt;&lt; tokens[i] &lt;&lt; &quot; does not exist in file&quot; &lt;&lt; endl;
+            }
+            else {
+                course.prerequisites.push_back(tokens[i]);
+            }
+        }
+
+        courseObjects.push_back(course);
+    }
+
+    courseFile.close();
+    std::cout &lt;&lt; &quot;Courses loaded&quot; &lt;&lt; endl;
+}
+
+// Function to search for a course by course number
+Course* searchCourse(vector&lt;Course&gt;&amp; courseObjects, string courseNumber) {
+	transform(courseNumber.begin(), courseNumber.end(), courseNumber.begin(), ::tolower);
+    for (auto&amp; course : courseObjects) {
+		string currentCourse = course.courseNumber;
+		transform(currentCourse.begin(), currentCourse.end(), currentCourse.begin(), ::tolower);
+        if (currentCourse == courseNumber) {
+            return &amp;course;
+        }
+    }
+    return nullptr;
+}
+
+// Function to print a specific course&#x27;s information
+void printCourse(vector&lt;Course&gt;&amp; courseObjects, string courseNumber) {
+    Course* result = searchCourse(courseObjects, courseNumber);
+
+    if (result == nullptr) {
+        std::cout &lt;&lt; &quot;Course &quot; &lt;&lt; courseNumber &lt;&lt; &quot; not found&quot; &lt;&lt; endl;
+        return;
+    }
+
+    std::cout &lt;&lt; result-&gt;courseNumber &lt;&lt; &quot;, &quot; &lt;&lt; result-&gt;courseTitle &lt;&lt; endl;
+
+    if (result-&gt;prerequisites.empty()) {
+        std::cout &lt;&lt; &quot;Prerequisites: None&quot; &lt;&lt; endl;
+    }
+    else {
+        std::cout &lt;&lt; &quot;Prerequisites: &quot;;
+        for (size_t i = 0; i &lt; result-&gt;prerequisites.size(); i++) {
+            if (i &gt; 0) std::cout &lt;&lt; &quot;, &quot;;
+            std::cout &lt;&lt; result-&gt;prerequisites[i];
+        }
+        std::cout &lt;&lt; endl;
+    }
+}
+
+// Function to print all courses in alphanumeric order
+void printAllCourses(vector&lt;Course&gt;&amp; courseObjects) {
+    if (courseObjects.empty()) {
+        std::cout &lt;&lt; &quot;No courses loaded&quot; &lt;&lt; endl;
+        return;
+    }
+
+    std::cout &lt;&lt; &quot;Here is a sample schedule:&quot; &lt;&lt; endl;
+
+    // Create a sorted copy of the vector
+    vector&lt;Course&gt; sortedCourses = courseObjects;
+
+    // Sort by course number alphanumerically
+    sort(sortedCourses.begin(), sortedCourses.end(),
+        [](const Course&amp; a, const Course&amp; b) {
+            return a.courseNumber &lt; b.courseNumber;
+        });
+
+    // Print the sorted list
+    for (const auto&amp; course : sortedCourses) {
+        std::cout &lt;&lt; course.courseNumber &lt;&lt; &quot;, &quot; &lt;&lt; course.courseTitle &lt;&lt; endl;
+    }
+}
+
+int main() {
+    vector&lt;Course&gt; courseObjects;
+    string menuChoice;
+    string fileName;
+    string courseNumber;
+
+    std::cout &lt;&lt; &quot;Welcome to course planner.&quot; &lt;&lt; endl;
+
+	// Main menu loop
+    while (menuChoice != &quot;9&quot;) {
+        std::cout &lt;&lt; endl;
+        std::cout &lt;&lt; &quot;1. Load Data Structure.&quot; &lt;&lt; endl;
+        std::cout &lt;&lt; &quot;2. Print Course List.&quot; &lt;&lt; endl;
+        std::cout &lt;&lt; &quot;3. Print Course.&quot; &lt;&lt; endl;
+        std::cout &lt;&lt; &quot;9. Exit&quot; &lt;&lt; endl;
+        std::cout &lt;&lt; &quot;What would you like to do? &quot;;
+        cin &gt;&gt; menuChoice;
+
+        if (menuChoice == &quot;1&quot;) {
+            std::cout &lt;&lt; &quot;Enter filename: &quot;;
+            cin &gt;&gt; fileName;
+            loadCourses(fileName, courseObjects);
+        }
+        else if (menuChoice == &quot;2&quot;) {
+            printAllCourses(courseObjects);
+        }
+        else if (menuChoice == &quot;3&quot;) {
+            std::cout &lt;&lt; &quot;What course do you want to know about? &quot;;
+            cin &gt;&gt; courseNumber;
+            printCourse(courseObjects, courseNumber);
+        }
+		// Handle invalid menu choices
+        else if (menuChoice != &quot;9&quot;) {
+            std::cout &lt;&lt; menuChoice &lt;&lt; &quot; is not a valid option.&quot; &lt;&lt; endl;
+        }
+    }
+
+	std::cout &lt;&lt; &quot;Thank you for using the course planner!&quot; &lt;&lt; endl;
+
+    return 0;
+}</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

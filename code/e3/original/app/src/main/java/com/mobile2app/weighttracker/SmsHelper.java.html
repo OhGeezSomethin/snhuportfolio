@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmsHelper.java (original) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>SmsHelper.java</h1><p>Original version. Path: app/src/main/java/com/mobile2app/weighttracker/SmsHelper.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.telephony.SmsManager;
+
+import androidx.core.content.ContextCompat;
+
+// Sends the goal weight alert by SMS.
+// Nothing happens if permission was denied, so the rest of the app keeps working.
+public class SmsHelper {
+
+    // A weight within this many pounds of the goal counts as reaching it.
+    private static final double GOAL_TOLERANCE = 0.05;
+
+    // Checks the new weight against the user&#x27;s goal and texts them if it matches.
+    public static void sendIfGoalReached(Context context, DatabaseHelper db,
+                                         long userId, double weight) {
+        Double goal = db.getGoal(userId);
+        if (goal == null || Math.abs(weight - goal) &gt;= GOAL_TOLERANCE) {
+            return;
+        }
+
+        boolean hasPermission = ContextCompat.checkSelfPermission(context,
+                Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED;
+        String phone = db.getPhone(userId);
+        if (!hasPermission || phone.isEmpty()) {
+            return;
+        }
+
+        String message = context.getString(R.string.sms_goal_message, goal);
+        try {
+            // SmsManager.getDefault() is deprecated on Android 12 and newer.
+            SmsManager smsManager = Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.S
+                    ? context.getSystemService(SmsManager.class)
+                    : SmsManager.getDefault();
+            smsManager.sendTextMessage(phone, null, message, null, null);
+        } catch (RuntimeException e) {
+            // A bad phone number or a device without SMS should not crash the app.
+        }
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

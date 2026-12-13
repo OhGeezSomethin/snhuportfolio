@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InputValidator.java (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>InputValidator.java</h1><p>Enhanced version. Path: app/src/main/java/com/mobile2app/weighttracker/InputValidator.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+// Checks what the user types before it reaches the database.
+// The database has its own rules too (see DatabaseHelper), so bad data is stopped twice:
+// here, with a clear message for the user, and in the database, as a last line of defense.
+public class InputValidator {
+
+    // Highest weight accepted, in pounds. DatabaseHelper uses the same number in its CHECK rule.
+    public static final double MAX_WEIGHT = 1500;
+
+    public static final int MIN_PASSWORD_LENGTH = 8;
+
+    // Month/day/year, for example 01/05/2026 or 1/5/2026
+    private static final Pattern DATE_PATTERN = Pattern.compile(&quot;^(\\d{1,2})/(\\d{1,2})/(\\d{4})$&quot;);
+
+    // A weight must be a real number above 0 and below MAX_WEIGHT.
+    // Double.parseDouble accepts the text &quot;NaN&quot; and &quot;Infinity&quot;, so those are rejected here.
+    public static boolean isValidWeight(double weight) {
+        return !Double.isNaN(weight) &amp;&amp; !Double.isInfinite(weight)
+                &amp;&amp; weight &gt; 0 &amp;&amp; weight &lt; MAX_WEIGHT;
+    }
+
+    // A date must be written month/day/year and be a real calendar date (no 02/30/2026).
+    public static boolean isValidDate(String date) {
+        if (date == null) {
+            return false;
+        }
+        Matcher matcher = DATE_PATTERN.matcher(date.trim());
+        if (!matcher.matches()) {
+            return false;
+        }
+        int month = Integer.parseInt(matcher.group(1));
+        int day = Integer.parseInt(matcher.group(2));
+        int year = Integer.parseInt(matcher.group(3));
+        if (year &lt; 1900) {
+            return false;
+        }
+        try {
+            LocalDate.of(year, month, day);
+            return true;
+        } catch (DateTimeException e) {
+            return false;
+        }
+    }
+
+    // A new password must be at least MIN_PASSWORD_LENGTH characters.
+    public static boolean isValidPassword(String password) {
+        return password != null &amp;&amp; password.length() &gt;= MIN_PASSWORD_LENGTH;
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

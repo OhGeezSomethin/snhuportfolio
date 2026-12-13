@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>README.md (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../index.html">Self Assessment</a><a href="../../../enhancement1.html">Enhancement One</a><a href="../../../enhancement2.html">Enhancement Two</a><a href="../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../enhancement3.html">Back to Enhancement Three</a></p><h1>README.md</h1><p>Enhanced version. Path: README.md</p><pre><code class="language-markdown"># Weight Tracker (CS 360 project, enhanced for CS 499)
+
+Weight Tracker is an Android app written in Java. A user creates an account, logs in, and keeps a log of daily weights. The app shows the entries in a grid with add, edit, and delete, lets the user set a goal weight, and can send a text message when a logged weight reaches the goal (the user must allow SMS permission). All data is stored in a SQLite database on the device.
+
+## Build and run
+
+1. Open the WeightTracker folder in Android Studio and let Gradle sync.
+2. Run the app on an emulator or a device with Android 8.0 (API 26) or newer.
+
+## Tests
+
+* Tests that run on the computer: right click app/src/test in Android Studio and choose Run. These cover PasswordHasher and InputValidator.
+* Tests that run on a device: start an emulator, then right click app/src/androidTest and choose Run. These cover DatabaseHelper, including ownership checks, the database rules, and the upgrade from version 1.
+
+## Database design
+
+* users: id, username (unique), salt, password_hash, hash_version, phone
+* weights: id, user_id, date, weight
+* goals: user_id (one goal per user), goal_weight
+
+Rules enforced by the database:
+
+* weights.user_id and goals.user_id are foreign keys to users.id. A weight or goal must belong to a real user, and deleting a user deletes their weights and goal.
+* A weight or goal must be a number above 0 and below 1500. SQLite stores a &quot;NaN&quot; value as NULL, and the NOT NULL rule refuses it.
+* weights.user_id has an index, so loading one user&#x27;s entries does not scan the whole table.
+
+Every query uses parameters (the ? placeholders), so user input is never joined into SQL text.
+
+## Security design
+
+* Passwords are never stored. Each account has a random salt and a hash. New accounts use PBKDF2 with HMAC SHA 256 (120,000 iterations). Accounts made before the upgrade used one round of SHA 256 and are moved to PBKDF2 after the user&#x27;s next successful login, because that is the only time the app has the plain password.
+* Hashes are compared in constant time.
+* Updating or deleting an entry requires the signed in user&#x27;s id as well as the entry id, so one user cannot change another user&#x27;s entry.
+* Input is checked twice: InputValidator checks it with a message for the user, and the database rules refuse anything that gets past it.
+* A new password must have at least 8 characters.
+
+## What changed in this version
+
+* The database is now schema version 2. Upgrading from version 1 keeps the user&#x27;s accounts, entries, and goals. The earlier upgrade method deleted every table.
+* Added foreign keys, range rules, the index, and the hash_version column.
+* updateWeight and deleteWeight now check that the entry belongs to the user.
+* addWeight, updateWeight, and setGoal now return whether they worked, and the screens show a message when a save fails.
+* PBKDF2 replaced the single SHA 256 round, with the automatic upgrade at login.
+* Added InputValidator for weights, dates (MM/DD/YYYY), and new passwords. Double.parseDouble accepts the text &quot;NaN&quot; and &quot;Infinity&quot;, which the old code would have passed to the database.
+* The minimum Android version moved from 24 to 26, because PBKDF2 with HMAC SHA 256 and java.util.Base64 need API 26.
+* Added unit tests and database tests.
+
+## Limits
+
+* The database file is not encrypted, so a rooted device can read it.
+* The iteration count is 120,000 to keep login quick on a phone. Current OWASP guidance for this algorithm is 600,000, so raise it for a released app.
+* The phone number for SMS alerts is not checked for format.
+* If an upgrade finds an entry with a weight outside the new range, or an entry for a user that no longer exists, that entry is not copied.
+* Entries are listed newest first by entry id, not by the date typed.
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

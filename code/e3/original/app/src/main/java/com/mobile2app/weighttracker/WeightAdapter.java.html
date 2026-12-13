@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeightAdapter.java (original) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>WeightAdapter.java</h1><p>Original version. Path: app/src/main/java/com/mobile2app/weighttracker/WeightAdapter.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageButton;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.List;
+import java.util.Locale;
+
+// Fills the grid with one row (item_weight_row.xml) for each WeightEntry.
+public class WeightAdapter extends RecyclerView.Adapter&lt;WeightAdapter.WeightViewHolder&gt; {
+
+    // MainActivity implements this so it can respond to taps on a row.
+    public interface RowActionListener {
+        void onDelete(WeightEntry entry);
+
+        void onEdit(WeightEntry entry);
+    }
+
+    private final List&lt;WeightEntry&gt; entries;
+    private final RowActionListener listener;
+
+    public WeightAdapter(List&lt;WeightEntry&gt; entries, RowActionListener listener) {
+        this.entries = entries;
+        this.listener = listener;
+    }
+
+    @NonNull
+    @Override
+    public WeightViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_weight_row, parent, false);
+        return new WeightViewHolder(view);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull WeightViewHolder holder, int position) {
+        WeightEntry entry = entries.get(position);
+        holder.date.setText(entry.getDate());
+        holder.weight.setText(String.format(Locale.US, &quot;%.1f lbs&quot;, entry.getWeight()));
+
+        holder.deleteButton.setOnClickListener(v -&gt; listener.onDelete(entry));
+        holder.itemView.setOnClickListener(v -&gt; listener.onEdit(entry));
+    }
+
+    @Override
+    public int getItemCount() {
+        return entries.size();
+    }
+
+    static class WeightViewHolder extends RecyclerView.ViewHolder {
+        TextView date;
+        TextView weight;
+        ImageButton deleteButton;
+
+        WeightViewHolder(@NonNull View itemView) {
+            super(itemView);
+            date = itemView.findViewById(R.id.tv_row_date);
+            weight = itemView.findViewById(R.id.tv_row_weight);
+            deleteButton = itemView.findViewById(R.id.btn_delete_row);
+        }
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

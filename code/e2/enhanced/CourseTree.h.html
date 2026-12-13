@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CourseTree.h (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../index.html">Self Assessment</a><a href="../../../enhancement1.html">Enhancement One</a><a href="../../../enhancement2.html">Enhancement Two</a><a href="../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../enhancement2.html">Back to Enhancement Two</a></p><h1>CourseTree.h</h1><p>Enhanced version. Path: CourseTree.h</p><pre><code class="language-cpp">// CourseTree.h
+// A self balancing binary search tree (AVL tree) that stores courses.
+//
+// Why a tree: the advising program has to find one course quickly and also print
+// every course in order. A tree does both. Lookup takes O(log n), and an in order
+// walk prints the courses already sorted in O(n), so the list never has to be sorted.
+//
+// Why it balances itself: course files are often already sorted. A plain binary
+// search tree built from sorted input turns into a linked list, and every lookup
+// becomes O(n). An AVL tree rotates nodes after each insert so the height stays
+// near log2(n) no matter what order the courses arrive in.
+//
+// Course numbers are compared without regard to case, so &quot;csci100&quot; and &quot;CSCI100&quot;
+// are the same course.
+
+#pragma once
+
+#include &lt;algorithm&gt;
+#include &lt;cctype&gt;
+#include &lt;cstddef&gt;
+#include &lt;functional&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+// Holds the information for one course
+struct Course {
+    std::string courseNumber;
+    std::string courseTitle;
+    std::vector&lt;std::string&gt; prerequisites;
+};
+
+// Turns a course number into the key used for ordering and lookup (upper case)
+inline std::string makeKey(std::string courseNumber) {
+    std::transform(courseNumber.begin(), courseNumber.end(), courseNumber.begin(),
+        [](unsigned char c) { return static_cast&lt;char&gt;(std::toupper(c)); });
+    return courseNumber;
+}
+
+class CourseTree {
+public:
+    CourseTree() : root(nullptr), count(0) {}
+    ~CourseTree() { clear(); }
+
+    // The tree owns its nodes, so copying it is not allowed
+    CourseTree(const CourseTree&amp;) = delete;
+    CourseTree&amp; operator=(const CourseTree&amp;) = delete;
+
+    // Adds a course. Returns false (and changes nothing) when the course number is
+    // empty or a course with the same number is already in the tree. O(log n).
+    bool insert(const Course&amp; course) {
+        std::string key = makeKey(course.courseNumber);
+        if (key.empty()) {
+            return false;
+        }
+        bool inserted = false;
+        root = insertNode(root, course, key, inserted);
+        if (inserted) {
+            count++;
+        }
+        return inserted;
+    }
+
+    // Returns the course with this number, or nullptr when there is none. O(log n).
+    const Course* find(const std::string&amp; courseNumber) const {
+        std::string key = makeKey(courseNumber);
+        Node* current = root;
+        while (current != nullptr) {
+            if (key == current-&gt;key) {
+                return &amp;current-&gt;course;
+            }
+            current = (key &lt; current-&gt;key) ? current-&gt;left : current-&gt;right;
+        }
+        return nullptr;
+    }
+
+    // Calls visit() for every course in order of course number. O(n).
+    void inOrder(const std::function&lt;void(const Course&amp;)&gt;&amp; visit) const {
+        inOrderNode(root, visit);
+    }
+
+    // Removes every course
+    void clear() {
+        destroy(root);
+        root = nullptr;
+        count = 0;
+    }
+
+    std::size_t size() const { return count; }
+
+    // Height of the tree (0 when empty). Used to show that the tree stays balanced.
+    int height() const { return heightOf(root); }
+
+private:
+    struct Node {
+        Course course;
+        std::string key;
+        Node* left;
+        Node* right;
+        int height;
+
+        Node(const Course&amp; c, const std::string&amp; k)
+            : course(c), key(k), left(nullptr), right(nullptr), height(1) {}
+    };
+
+    Node* root;
+    std::size_t count;
+
+    static int heightOf(const Node* node) { return node ? node-&gt;height : 0; }
+
+    static void updateHeight(Node* node) {
+        node-&gt;height = 1 + std::max(heightOf(node-&gt;left), heightOf(node-&gt;right));
+    }
+
+    // Positive when the left side is taller, negative when the right side is taller
+    static int balanceOf(const Node* node) {
+        return node ? heightOf(node-&gt;left) - heightOf(node-&gt;right) : 0;
+    }
+
+    // Moves the left child up and the node down to the right
+    static Node* rotateRight(Node* y) {
+        Node* x = y-&gt;left;
+        y-&gt;left = x-&gt;right;
+        x-&gt;right = y;
+        updateHeight(y);
+        updateHeight(x);
+        return x;
+    }
+
+    // Moves the right child up and the node down to the left
+    static Node* rotateLeft(Node* x) {
+        Node* y = x-&gt;right;
+        x-&gt;right = y-&gt;left;
+        y-&gt;left = x;
+        updateHeight(x);
+        updateHeight(y);
+        return y;
+    }
+
+    // Inserts into the subtree and rebalances on the way back up.
+    // Sets inserted to false when the key is already there.
+    Node* insertNode(Node* node, const Course&amp; course, const std::string&amp; key, bool&amp; inserted) {
+        if (node == nullptr) {
+            inserted = true;
+            return new Node(course, key);
+        }
+
+        if (key &lt; node-&gt;key) {
+            node-&gt;left = insertNode(node-&gt;left, course, key, inserted);
+        }
+        else if (key &gt; node-&gt;key) {
+            node-&gt;right = insertNode(node-&gt;right, course, key, inserted);
+        }
+        else {
+            inserted = false;   // duplicate course number
+            return node;
+        }
+
+        updateHeight(node);
+        int balance = balanceOf(node);
+
+        // left side too tall
+        if (balance &gt; 1) {
+            if (key &gt; node-&gt;left-&gt;key) {
+                node-&gt;left = rotateLeft(node-&gt;left);    // left right case
+            }
+            return rotateRight(node);
+        }
+        // right side too tall
+        if (balance &lt; -1) {
+            if (key &lt; node-&gt;right-&gt;key) {
+                node-&gt;right = rotateRight(node-&gt;right); // right left case
+            }
+            return rotateLeft(node);
+        }
+        return node;
+    }
+
+    static void inOrderNode(const Node* node, const std::function&lt;void(const Course&amp;)&gt;&amp; visit) {
+        if (node == nullptr) {
+            return;
+        }
+        inOrderNode(node-&gt;left, visit);
+        visit(node-&gt;course);
+        inOrderNode(node-&gt;right, visit);
+    }
+
+    // Frees every node (the tree height is small, so recursion is safe here)
+    static void destroy(Node* node) {
+        if (node == nullptr) {
+            return;
+        }
+        destroy(node-&gt;left);
+        destroy(node-&gt;right);
+        delete node;
+    }
+};
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

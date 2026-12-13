@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmsPermissionActivity.java (original) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>SmsPermissionActivity.java</h1><p>Original version. Path: app/src/main/java/com/mobile2app/weighttracker/SmsPermissionActivity.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+
+// Asks the user for the phone number and for permission to send SMS alerts.
+// If the user denies permission, the rest of the app still works. It just
+// will not send a text when the goal weight is reached.
+public class SmsPermissionActivity extends AppCompatActivity {
+
+    private DatabaseHelper db;
+    private long userId;
+    private EditText phoneField;
+    private TextView statusText;
+
+    // Receives the user&#x27;s answer to the system permission prompt.
+    private final ActivityResultLauncher&lt;String&gt; permissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(),
+                    this::showStatus);
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_sms_permission);
+
+        db = new DatabaseHelper(this);
+        userId = getIntent().getLongExtra(MainActivity.EXTRA_USER_ID, -1);
+        phoneField = findViewById(R.id.et_phone);
+        statusText = findViewById(R.id.tv_sms_status);
+
+        // Show the saved phone number and the current permission state.
+        phoneField.setText(db.getPhone(userId));
+        if (hasSmsPermission()) {
+            showStatus(true);
+        }
+
+        findViewById(R.id.btn_allow_sms).setOnClickListener(v -&gt; allowSms());
+        findViewById(R.id.btn_not_now_sms).setOnClickListener(v -&gt; finish());
+    }
+
+    // Saves the phone number, then asks for permission if it is not granted yet.
+    private void allowSms() {
+        String phone = phoneField.getText().toString().trim();
+        if (phone.isEmpty()) {
+            Toast.makeText(this, R.string.toast_enter_phone, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        db.savePhone(userId, phone);
+
+        if (hasSmsPermission()) {
+            showStatus(true);
+        } else {
+            permissionLauncher.launch(Manifest.permission.SEND_SMS);
+        }
+    }
+
+    private boolean hasSmsPermission() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void showStatus(boolean granted) {
+        statusText.setVisibility(TextView.VISIBLE);
+        statusText.setText(granted
+                ? R.string.sms_status_granted
+                : R.string.sms_status_denied);
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

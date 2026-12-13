@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>README.md (original) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../index.html">Self Assessment</a><a href="../../../enhancement1.html">Enhancement One</a><a href="../../../enhancement2.html">Enhancement Two</a><a href="../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../enhancement2.html">Back to Enhancement Two</a></p><h1>README.md</h1><p>Original version. Path: README.md</p><pre><code class="language-markdown"># CS300 Portfolio Reflection
+
+The problem was designing a course advising system for ABCU requiring three operations: loading course data from a file with prerequisite validation, searching for courses by number, and printing all courses in alphanumeric order. The system needed to handle CSV files where each line contained a course number, course title, and zero or more prerequisite course numbers. Advising staff needed to access individual course information and generate sorted course lists. No single operation could be optimized without affecting the performance of the other operations.
+
+I looked at three data structures to understand their performance characteristics and how each affected the system design. The vector implementation provided the simplest approach but required external sorting every time a course list was printed. The hash table offered fast individual lookups but could not provide ordering since hash tables have no inherent order. The binary search tree balanced both requirements by maintaining courses in sorted order during insertion while providing reasonable search performance. The same problem can be solved in different ways, and the choice determines whether the program runs in milliseconds or minutes.
+
+One challenge was validating prerequisites when they could reference courses that appeared later in the file. I solved this with a two-pass: the first pass collects all course numbers into a list, and the second pass builds course objects while validating that each prerequisite exists. This prevented the system from rejecting valid prerequisites simply because they had not been encountered yet. Another challenge was handling sorting efficiently in the vector implementation. While vectors require explicit sorting, implementing this taught me how to define sorting logic. The hash table implementation showed that fast lookups alone are not enough if they force inefficient operations elsewhere. Working through these problems forced me to think about the complete lifecycle of operations rather than optimizing each function in isolation.
+
+Before this, I might have chosen a data structure based on whichever was easiest to implement. Now I look at structures based on the complete set of operations the system must support and choose the one that provides the best performance profile. This has made me view operations and their complexity requirements before writing code. I also think about how data structure choices affect code maintainability because a structure requiring three passes through a file or constant sorting is harder to understand and modify than one where the structure handles the work.
+
+My work on this project showed that code maintainability is connected to choosing appropriate data structures. The vector implementation was simple to read but resulted in complex sorting logic that had to be repeated. The binary search tree required more code with recursive functions, but the logic was cleaner because the structure handled ordering. I have improved my commenting practices to explain why a data structure was chosen for a problem. This helps others understand the reasoning behind decisions in the code. Finally, I learned to design code that is adaptable by keeping data structure choices modular.
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

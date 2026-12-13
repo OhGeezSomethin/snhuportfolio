@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>README.md (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../index.html">Self Assessment</a><a href="../../../enhancement1.html">Enhancement One</a><a href="../../../enhancement2.html">Enhancement Two</a><a href="../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../enhancement1.html">Back to Enhancement One</a></p><h1>README.md</h1><p>Enhanced version. Path: README.md</p><pre><code class="language-markdown"># Mink Car Scene (CS 330 OpenGL project, enhanced for CS 499)
+
+This program draws a 3D scene in OpenGL. The scene is a blue figure built from basic shapes, based on the Mink Car cover by They Might Be Giants, standing on a floor in front of a back wall. The figure is made from spheres, boxes, cylinders, cones, pyramids, and tapered cylinders, and every piece uses one paper texture.
+
+## Controls
+
+* W and S move the camera forward and backward.
+* A and D move the camera left and right.
+* Q and E move the camera up and down.
+* The mouse turns and tilts the view.
+* The scroll wheel changes the movement speed (1 to 30).
+* P switches to the perspective view. O switches to the orthographic view, which shows the figure flat like the original image.
+* Escape closes the window.
+
+## What is in this folder
+
+This folder holds the files that were changed or that belong to the scene. The rest of the project (ShaderManager, ShapeMeshes, camera.h, stb_image.h, and the GLEW, GLFW, and GLM libraries) is the unchanged course project.
+
+* src/MainCode.cpp starts the program, creates the window, and runs the render loop.
+* src/SceneManager.h and src/SceneManager.cpp prepare and draw the scene: textures, materials, lights, and the list of scene parts.
+* src/ViewManager.h and src/ViewManager.cpp handle the camera, the keyboard and mouse input, and the perspective and orthographic views. This file was not changed.
+* shaders/vertexShader.glsl and shaders/fragmentShader.glsl are the GLSL shaders. They were not changed.
+
+## How to build and run
+
+1. Check install/setup of OpenGL lib.
+2. Open the course Visual Studio OpenGL project.
+3. Replace SceneManager.h, SceneManager.cpp, and MainCode.cpp with the versions in src.
+4. Make sure textures/paper.jpg and the shaders folder are in the folder the program runs from.
+5. Build and run.
+
+If paper.jpg is missing, the program prints a warning and draws the parts with their flat colors instead of crashing.
+
+## How the scene is organized
+
+Every object in the scene is one SCENE_PART entry. A part holds its name, shape, scale, rotation, position, color, texture, texture scale, and material. The parts are listed in DefineSceneParts() in SceneManager.cpp. RenderScene() loops through the list and draws each part with DrawScenePart().
+
+To add or change a piece of the figure, edit or add one AddScenePart() call in DefineSceneParts(). The drawing code does not need to change.
+
+## What changed in this version
+
+* The scene is now described as data and drawn by one loop.
+* ValidateSceneParts() checks each part before drawing. It removes a part with an invalid number or a scale of zero, and it falls back to the flat color or no material when a texture or material is missing.
+* The texture counter m_loadedTextures was never given a starting value. It now starts at 0.
+* FindMaterial() always returned true, even when the material was not found. It now returns whether the material was found.
+* DestroyGLTextures() called glGenTextures, which creates textures. It now calls glDeleteTextures, and the destructor calls it.
+* CreateGLTexture() now stops when all 16 texture slots are used, and it frees the image and texture when the image format is not supported.
+* MainCode.cpp now stops with an error when the window cannot be created.</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

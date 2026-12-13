@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoalWeightActivity.java (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>GoalWeightActivity.java</h1><p>Enhanced version. Path: app/src/main/java/com/mobile2app/weighttracker/GoalWeightActivity.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import android.os.Bundle;
+import android.widget.EditText;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+// Lets the user set or change their goal weight.
+public class GoalWeightActivity extends AppCompatActivity {
+
+    private DatabaseHelper db;
+    private long userId;
+    private EditText goalField;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_goal_weight);
+
+        db = new DatabaseHelper(this);
+        userId = getIntent().getLongExtra(MainActivity.EXTRA_USER_ID, -1);
+        goalField = findViewById(R.id.et_goal_weight);
+
+        // Show the current goal if one is already saved.
+        Double currentGoal = db.getGoal(userId);
+        if (currentGoal != null) {
+            goalField.setText(String.valueOf(currentGoal));
+        }
+
+        findViewById(R.id.btn_save_goal).setOnClickListener(v -&gt; saveGoal());
+    }
+
+    private void saveGoal() {
+        double goalWeight;
+        try {
+            goalWeight = Double.parseDouble(goalField.getText().toString().trim());
+        } catch (NumberFormatException e) {
+            Toast.makeText(this, R.string.toast_enter_goal, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Check the value before it reaches the database.
+        if (!InputValidator.isValidWeight(goalWeight)) {
+            Toast.makeText(this, R.string.toast_invalid_weight, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (db.setGoal(userId, goalWeight)) {
+            finish();
+        } else {
+            Toast.makeText(this, R.string.toast_save_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

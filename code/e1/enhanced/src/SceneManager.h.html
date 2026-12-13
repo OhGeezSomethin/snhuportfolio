@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SceneManager.h (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../index.html">Self Assessment</a><a href="../../../../enhancement1.html">Enhancement One</a><a href="../../../../enhancement2.html">Enhancement Two</a><a href="../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../enhancement1.html">Back to Enhancement One</a></p><h1>SceneManager.h</h1><p>Enhanced version. Path: src/SceneManager.h</p><pre><code class="language-cpp">///////////////////////////////////////////////////////////////////////////////
+// scenemanager.h
+// ============
+// manage the preparing and rendering of 3D scenes - textures, materials, lighting
+//
+//  AUTHOR: Brian Battersby - SNHU Instructor / Computer Science
+//	Created for CS-330-Computational Graphics and Visualization, Nov. 1st, 2023
+//
+//  Enhanced for CS-499 (Enhancement One, software design and engineering):
+//  the scene is now described as data (SCENE_PART) and drawn by one loop.
+///////////////////////////////////////////////////////////////////////////////
+
+#pragma once
+
+#include &quot;ShaderManager.h&quot;
+#include &quot;ShapeMeshes.h&quot;
+
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+/***********************************************************
+ *  SceneManager
+ *
+ *  This class contains the code for preparing and rendering
+ *  3D scenes, including the shader settings.
+ ***********************************************************/
+class SceneManager
+{
+public:
+	// constructor
+	SceneManager(ShaderManager *pShaderManager);
+	// destructor
+	~SceneManager();
+
+	struct TEXTURE_INFO
+	{
+		std::string tag;
+		uint32_t ID;
+	};
+
+	struct OBJECT_MATERIAL
+	{
+		glm::vec3 diffuseColor;
+		glm::vec3 specularColor;
+		float shininess;
+		std::string tag;
+	};
+
+	// the basic shapes a scene part can be built from
+	enum class ShapeType
+	{
+		Plane,
+		Box,
+		Cylinder,
+		Cone,
+		Pyramid4,
+		TaperedCylinder,
+		Sphere
+	};
+
+	// one drawn object in the scene, described as data: the shape it
+	// uses, how it is transformed, and how it is colored, textured, and lit
+	struct SCENE_PART
+	{
+		std::string name;
+		ShapeType shape;
+		glm::vec3 scale;
+		glm::vec3 rotationDegrees;	// X, Y, Z rotation
+		glm::vec3 position;
+		glm::vec4 color;
+		std::string textureTag;		// empty means the part has no texture
+		glm::vec2 uvScale;
+		std::string materialTag;	// empty means the part has no material
+	};
+
+private:
+	// pointer to shader manager object
+	ShaderManager* m_pShaderManager;
+	// pointer to basic shapes object
+	ShapeMeshes* m_basicMeshes;
+	// the most textures the shader can use at one time
+	static const int MAX_TEXTURES = 16;
+	// total number of loaded textures
+	int m_loadedTextures;
+	// loaded textures info
+	TEXTURE_INFO m_textureIDs[MAX_TEXTURES];
+	// defined object materials
+	std::vector&lt;OBJECT_MATERIAL&gt; m_objectMaterials;
+	// every part drawn in the scene, in drawing order
+	std::vector&lt;SCENE_PART&gt; m_sceneParts;
+
+	// load texture images and convert to OpenGL texture data
+	bool CreateGLTexture(const char* filename, std::string tag);
+	// bind loaded OpenGL textures to slots in memory
+	void BindGLTextures();
+	// free the loaded OpenGL textures
+	void DestroyGLTextures();
+	// find a loaded texture by tag
+	int FindTextureID(std::string tag);
+	int FindTextureSlot(std::string tag);
+	// find a defined material by tag
+	bool FindMaterial(std::string tag, OBJECT_MATERIAL&amp; material);
+
+	// set the transformation values 
+	// into the transform buffer
+	void SetTransformations(
+		glm::vec3 scaleXYZ,
+		float XrotationDegrees,
+		float YrotationDegrees,
+		float ZrotationDegrees,
+		glm::vec3 positionXYZ);
+
+	// set the color values into the shader
+	void SetShaderColor(
+		float redColorValue,
+		float greenColorValue,
+		float blueColorValue,
+		float alphaValue);
+
+	// set the texture data into the shader
+	void SetShaderTexture(
+		std::string textureTag);
+
+	// set the UV scale for the texture mapping
+	void SetTextureUVScale(
+		float u, float v);
+
+	// set the object material into the shader
+	void SetShaderMaterial(
+		std::string materialTag);
+
+	void DefineObjectMaterials();
+
+	void SetupSceneLights();
+
+	// add one part to the list of parts drawn in the scene
+	void AddScenePart(
+		const std::string&amp; name,
+		ShapeType shape,
+		glm::vec3 scale,
+		glm::vec3 rotationDegrees,
+		glm::vec3 position,
+		glm::vec4 color,
+		const std::string&amp; textureTag,
+		glm::vec2 uvScale,
+		const std::string&amp; materialTag);
+
+	// fill the list of scene parts (the floor, the back wall, and the figure)
+	void DefineSceneParts();
+
+	// check every part&#x27;s values and fix or remove parts that would draw wrong
+	void ValidateSceneParts();
+
+	// draw one basic shape using the currently set transformations
+	void DrawShape(ShapeType shape);
+
+	// set up and draw a single part of the scene
+	void DrawScenePart(const SCENE_PART&amp; part);
+
+public:
+
+	// The following methods are for the students to 
+	// customize for their own 3D scene
+	void PrepareScene();
+	void RenderScene();
+
+};
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

@@ -1,103 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mustapha Willison | ePortfolio</title>
-  <style>
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      margin: 0;
-      color: #222;
-      line-height: 1.6;
-    }
-    header {
-      background: #1a2b4a;
-      color: #fff;
-      padding: 30px 20px;
-      text-align: center;
-    }
-    nav {
-      background: #e9edf3;
-      padding: 12px;
-      text-align: center;
-    }
-    nav a {
-      margin: 0 12px;
-      color: #1a2b4a;
-      text-decoration: none;
-      font-weight: bold;
-    }
-    nav a:hover {
-      text-decoration: underline;
-    }
-    main {
-      max-width: 800px;
-      margin: 0 auto;
-      padding: 20px;
-    }
-    section {
-      margin-bottom: 30px;
-    }
-    footer {
-      text-align: center;
-      padding: 20px;
-      font-size: 0.9em;
-      color: #555;
-    }
-  </style>
-</head>
-<body>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Professional Self Assessment | Mustapha Willison</title>
+<link rel="stylesheet" href="assets/style.css">
 
-  <header>
-    <h1>Mustapha Willison</h1>
-    <p>Computer Science, Southern New Hampshire University</p>
-  </header>
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="index.html" aria-current="page">Self Assessment</a><a href="enhancement1.html">Enhancement One</a><a href="enhancement2.html">Enhancement Two</a><a href="enhancement3.html">Enhancement Three</a></nav>
+<main>
+<h1>Professional Self Assessment</h1><p>I am a computer science student at Southern New Hampshire University and I expect to graduate in 2027. My specialization is software engineering, and my career goal is to work as a graphics engineer. I want to help improve graphics and CGI in movies and games.</p><p>This portfolio holds three projects from three courses: a 3D scene from CS 330, a course planning program from CS 300, and an Android weight tracking app from CS 360. I enhanced each one in a different area: software design and engineering, algorithms and data structures, and databases. Each page shows the original code, the enhanced code, and the measured or checkable changes, so the work can be verified.</p><h2>What the program taught me</h2><p>The habit that changed most is how I read code. In each enhancement I started by reviewing my own earlier work the way a reviewer would. In every project, the biggest problems did not show when the program ran. In the 3D scene, a texture counter was never given a starting value and a material lookup always reported success. In the course planner, the vector allowed duplicate course numbers without saying so. In the weight tracking app, nothing in the database stopped one user from changing another user&#x27;s entry. Finding problems like these before they cause damage is the skill I most want to bring to a team.</p><h2>Collaborating in a team environment</h2><p>I support collaboration by making my work easy for other people to pick up. Each project has comments that explain why a rule exists and a README that covers how to build it, how it is organized, and how to change it. In the 3D scene, another developer can add a piece to the figure by writing one entry, without asking me how.</p><p>I also treat feedback as part of the work. In this course I submitted each enhancement for review. When my first upload of the Enhancement One files turned out to be empty, I told my instructor and uploaded the files again with a note asking for a regrade.</p><h2>Communicating with stakeholders</h2><p>I write for the reader in front of me. A README is for someone who will build the project. A narrative is for a reviewer who needs to know why I made a choice.</p><p>In the weight tracking app, the reader is the person using it, so when a save fails the screen now shows a message instead of failing silently. I also state limits plainly. The Enhancement Three narrative says that the password iteration count is below current OWASP guidance and that raising the minimum Android version drops Android 7 devices.</p><h2>Data structures and algorithms</h2><p>Choosing a structure means matching it to the operations a program must perform. In CS 300, I compared a vector, a hash table, and a binary search tree in pseudocode and recommended the tree, but the program I submitted used a vector. In Enhancement Two I built an AVL tree, because a plain tree built from a file that is already sorted turns into a linked list. I used a hash set for prerequisite checks.</p><p>At 100,000 courses, 1,000 lookups and 1,000 prerequisite checks ran more than 1,000 times faster, and printing the sorted list ran about 10 times faster. With sorted input the tree height was 17, the minimum possible. I also accepted costs: the tree uses more memory than a vector and takes longer to build.</p><h2>Software engineering and databases</h2><p>In Enhancement One I changed about 700 lines of repeated drawing code into a list of 26 SCENE_PART entries drawn by a loop, so RenderScene went from about 700 lines to 7. I checked that the picture did not change by comparing the shader and draw calls of the old and new versions.</p><p>In Enhancement Three I moved the Weight Tracker database to schema version 2. The upgrade keeps accounts, entries, and goals. The new tables have foreign keys with cascading delete, rules that refuse a weight that is not above 0 and below 1500, and an index. I learned that a schema change is a data problem and not only a code problem. SQLite cannot add a foreign key to an existing table, so the upgrade has to rebuild the tables and decide what to do with rows that break the new rules. I wrote 13 unit tests and 12 device tests for the password hashing, the input checks, and the database layer.</p><h2>Security</h2><p>I try to ask how a design could be attacked, not only whether it works. The Weight Tracker now requires the signed in user&#x27;s id on every update and delete, so the rule is in the query and does not depend on the screen. Passwords use PBKDF2 with HMAC SHA 256 and a constant time comparison, and older accounts move to the new hash at their next login. Weights, dates, and passwords are checked by an InputValidator class and again by the database.</p><p>In the 3D scene, ValidateSceneParts removes parts with invalid numbers, and the texture loader now stops when all 16 slots are in use. In the course planner, the loader skips lines with an empty course number or title and keeps the first of two matching course numbers.</p><h2>Professional goals</h2><p>Enhancement One is the closest to graphics engineering. The next steps I named in its narrative are loading the part list from a file, so a scene can change without rebuilding the program, and splitting camera and input handling from the view code. I want my next projects to be graphics projects, and the list of parts from Enhancement One is where I would start.</p><h2>How the artifacts fit together</h2><p>The three artifacts cover the three categories of the capstone, and they share one pattern. Each began with a review of my own code, each fixed problems that the running program did not show, and each ends with comments, a README, and a narrative so another person can follow the work. The enhanced versions are placed beside the originals so the changes can be compared.</p><ul><li><a href="enhancement1.html">Enhancement One</a>: A 3D scene in C++ and OpenGL. Category: Software design and engineering.</li><li><a href="enhancement2.html">Enhancement Two</a>: A course planner in C++. Category: Algorithms and data structures.</li><li><a href="enhancement3.html">Enhancement Three</a>: An Android weight tracker in Java and SQLite. Category: Databases.</li></ul><p><a class="btn" href="enhancement1.html">Start with Enhancement One</a></p>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
 
-  <nav>
-    <a href="#welcome">Home</a>
-    <a href="#self-assessment">Professional Self Assessment</a>
-    <a href="#code-review">Code Review</a>
-    <a href="#enhancement-1">Enhancement One</a>
-    <a href="#enhancement-2">Enhancement Two</a>
-    <a href="#enhancement-3">Enhancement Three</a>
-  </nav>
-
-  <main>
-    <section id="welcome">
-      <h2>Welcome</h2>
-      <p>This ePortfolio shows my work in software design and engineering, algorithms and data structures, and databases.</p>
-    </section>
-
-    <section id="self-assessment">
-      <h2>Professional Self Assessment</h2>
-      <p>Coming soon.</p>
-    </section>
-
-    <section id="code-review">
-      <h2>Code Review</h2>
-      <p>Coming soon.</p>
-    </section>
-
-    <section id="enhancement-1">
-      <h2>Enhancement One: Software Design and Engineering</h2>
-      <p>Coming soon.</p>
-    </section>
-
-    <section id="enhancement-2">
-      <h2>Enhancement Two: Algorithms and Data Structures</h2>
-      <p>Coming soon.</p>
-    </section>
-
-    <section id="enhancement-3">
-      <h2>Enhancement Three: Databases</h2>
-      <p>Coming soon.</p>
-    </section>
-  </main>
-
-  <footer>
-    <p>Computer Science Capstone, CS 499</p>
-  </footer>
-
-</body>
-</html>
+</body></html>

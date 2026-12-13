@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>README.md (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../index.html">Self Assessment</a><a href="../../../enhancement1.html">Enhancement One</a><a href="../../../enhancement2.html">Enhancement Two</a><a href="../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../enhancement2.html">Back to Enhancement Two</a></p><h1>README.md</h1><p>Enhanced version. Path: README.md</p><pre><code class="language-markdown"># ABCU Course Planner (CS 300 project, enhanced for CS 499)
+
+This is a C++ console program for course advising. It loads courses from a comma separated file, prints one course with its prerequisites, and prints every course in order of course number.
+
+## Files
+
+* ProjectTwo.cpp is the program: the menu, the file loader, and the print functions.
+* CourseTree.h is the data structure: a self balancing binary search tree (AVL tree) that holds the courses.
+* Benchmark.cpp compares the original vector approach with the tree and a hash set, and checks that both give the same results.
+* sample_courses.csv is a small test file. Each line is a course number, a title, and zero or more prerequisite course numbers.
+
+## Build and run
+
+With g++:
+
+    g++ -std=c++17 -O2 ProjectTwo.cpp -o planner
+    g++ -std=c++17 -O2 Benchmark.cpp -o benchmark
+
+In Visual Studio, make ProjectTwo.cpp one project and Benchmark.cpp a second project, keep CourseTree.h next to both, and build in Release mode for the benchmark.
+
+Menu options: 1 loads a file, 2 prints all courses in order, 3 prints one course, and 9 exits.
+
+## How it works
+
+* Each course is stored in an AVL tree keyed by course number. Course numbers are compared without regard to case.
+* Finding a course takes O(log n). Printing every course is an in order walk of the tree, which takes O(n) and needs no sorting.
+* The tree rebalances itself after each insert, so its height stays near log2(n) even when the file is already sorted.
+* Loading a file runs two passes. The first pass keeps the valid lines and puts every course number in a hash set. The second pass checks each prerequisite against the set in O(1) and inserts the course.
+
+## What changed in this version
+
+* The vector was replaced by an AVL tree. The old version searched the whole list for every lookup and sorted a copy of the list every time it printed.
+* Prerequisite checks use a hash set instead of a search through a list of course numbers.
+* Spaces and Windows line endings are trimmed from each field. Before, a file saved on Windows made every last prerequisite fail the check.
+* A course number that appears twice is reported and the first one is kept. A line with an empty course number or title is skipped, and blank lines are ignored.
+* Loading a second file replaces the courses from the first, and a file that fails to load leaves the current courses alone.
+* The menu loop stops when the input stream ends. Before, it printed the menu forever.
+* A file name with spaces now works.
+* Benchmark.cpp was added to measure the difference.
+
+## Benchmark results
+
+The benchmark builds courses in random order (and sorted order for the largest size) and times three operations for each version. At 100,000 courses, 1,000 course lookups and 1,000 prerequisite checks were more than 1,000 times faster with the tree and the hash set, and printing the sorted list was about 10 times faster. With sorted input, the tree height was 17, which is the minimum for 100,000 courses. Run Benchmark.cpp on your own computer to see the times, because they depend on the machine.
+
+## Limits
+
+* The tree uses more memory than a vector, because each course also stores two pointers, a height, and a key.
+* Building the tree costs more than adding to a vector. This is worth it because lookups and the sorted list are the main operations.
+* The tree does not support removing a course, because the program never removes one.
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

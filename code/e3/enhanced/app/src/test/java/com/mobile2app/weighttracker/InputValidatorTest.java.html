@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InputValidatorTest.java (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>InputValidatorTest.java</h1><p>Enhanced version. Path: app/src/test/java/com/mobile2app/weighttracker/InputValidatorTest.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+// Runs on the computer, no emulator needed.
+public class InputValidatorTest {
+
+    @Test
+    public void weight_acceptsNormalValues() {
+        assertTrue(InputValidator.isValidWeight(150.5));
+        assertTrue(InputValidator.isValidWeight(0.1));
+        assertTrue(InputValidator.isValidWeight(1499.9));
+    }
+
+    @Test
+    public void weight_rejectsValuesOutsideTheRange() {
+        assertFalse(InputValidator.isValidWeight(0));
+        assertFalse(InputValidator.isValidWeight(-5));
+        assertFalse(InputValidator.isValidWeight(InputValidator.MAX_WEIGHT));
+    }
+
+    @Test
+    public void weight_rejectsNanAndInfinity() {
+        // Double.parseDouble accepts the text &quot;NaN&quot; and &quot;Infinity&quot;, so these must be caught.
+        assertFalse(InputValidator.isValidWeight(Double.NaN));
+        assertFalse(InputValidator.isValidWeight(Double.POSITIVE_INFINITY));
+    }
+
+    @Test
+    public void date_acceptsRealDates() {
+        assertTrue(InputValidator.isValidDate(&quot;01/05/2026&quot;));
+        assertTrue(InputValidator.isValidDate(&quot;1/5/2026&quot;));
+        assertTrue(InputValidator.isValidDate(&quot; 12/31/2025 &quot;));
+        assertTrue(InputValidator.isValidDate(&quot;02/29/2024&quot;));
+    }
+
+    @Test
+    public void date_rejectsBadDates() {
+        assertFalse(InputValidator.isValidDate(null));
+        assertFalse(InputValidator.isValidDate(&quot;&quot;));
+        assertFalse(InputValidator.isValidDate(&quot;13/01/2026&quot;));
+        assertFalse(InputValidator.isValidDate(&quot;02/30/2026&quot;));
+        assertFalse(InputValidator.isValidDate(&quot;02/29/2025&quot;));
+        assertFalse(InputValidator.isValidDate(&quot;2026-01-05&quot;));
+        assertFalse(InputValidator.isValidDate(&quot;01/05/26&quot;));
+        assertFalse(InputValidator.isValidDate(&quot;01/05/1800&quot;));
+    }
+
+    @Test
+    public void password_needsTheMinimumLength() {
+        assertTrue(InputValidator.isValidPassword(&quot;12345678&quot;));
+        assertFalse(InputValidator.isValidPassword(&quot;1234567&quot;));
+        assertFalse(InputValidator.isValidPassword(null));
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

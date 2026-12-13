@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SceneManager.cpp (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../index.html">Self Assessment</a><a href="../../../../enhancement1.html">Enhancement One</a><a href="../../../../enhancement2.html">Enhancement Two</a><a href="../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../enhancement1.html">Back to Enhancement One</a></p><h1>SceneManager.cpp</h1><p>Enhanced version. Path: src/SceneManager.cpp</p><pre><code class="language-cpp">///////////////////////////////////////////////////////////////////////////////
+// scenemanager.cpp
+// ============
+// manage the preparing and rendering of 3D scenes - textures, materials, lighting
+//
+//  AUTHOR: Brian Battersby - SNHU Instructor / Computer Science
+//	Created for CS-330-Computational Graphics and Visualization, Nov. 1st, 2023
+//
+//  Enhanced for CS-499 (Enhancement One, software design and engineering)
+///////////////////////////////////////////////////////////////////////////////
+
+#include &quot;SceneManager.h&quot;
+
+#ifndef STB_IMAGE_IMPLEMENTATION
+#define STB_IMAGE_IMPLEMENTATION
+#include &quot;stb_image.h&quot;
+#endif
+
+#include &lt;glm/gtx/transform.hpp&gt;
+
+#include &lt;cmath&gt;
+#include &lt;iostream&gt;
+
+// declaration of global variables
+namespace
+{
+	const char* g_ModelName = &quot;model&quot;;
+	const char* g_ColorValueName = &quot;objectColor&quot;;
+	const char* g_TextureValueName = &quot;objectTexture&quot;;
+	const char* g_UseTextureName = &quot;bUseTexture&quot;;
+	const char* g_UseLightingName = &quot;bUseLighting&quot;;
+
+	// returns true when every value in the vector is a real number
+	// (not NaN and not infinity)
+	bool AllFinite(const glm::vec2&amp; v)
+	{
+		return std::isfinite(v.x) &amp;&amp; std::isfinite(v.y);
+	}
+	bool AllFinite(const glm::vec3&amp; v)
+	{
+		return std::isfinite(v.x) &amp;&amp; std::isfinite(v.y) &amp;&amp; std::isfinite(v.z);
+	}
+	bool AllFinite(const glm::vec4&amp; v)
+	{
+		return std::isfinite(v.x) &amp;&amp; std::isfinite(v.y) &amp;&amp; std::isfinite(v.z) &amp;&amp; std::isfinite(v.w);
+	}
+}
+
+/***********************************************************
+ *  SceneManager()
+ *
+ *  The constructor for the class
+ ***********************************************************/
+SceneManager::SceneManager(ShaderManager* pShaderManager)
+{
+	m_pShaderManager = pShaderManager;
+	m_basicMeshes = new ShapeMeshes();
+
+	// start with no textures loaded
+	m_loadedTextures = 0;
+	for (int i = 0; i &lt; MAX_TEXTURES; i++)
+	{
+		m_textureIDs[i].ID = 0;
+	}
+}
+
+/***********************************************************
+ *  ~SceneManager()
+ *
+ *  The destructor for the class
+ ***********************************************************/
+SceneManager::~SceneManager()
+{
+	// release the OpenGL textures before the scene goes away
+	DestroyGLTextures();
+
+	m_pShaderManager = NULL;
+	delete m_basicMeshes;
+	m_basicMeshes = NULL;
+}
+
+/***********************************************************
+ *  CreateGLTexture()
+ *
+ *  This method is used for loading textures from image files,
+ *  configuring the texture mapping parameters in OpenGL,
+ *  generating the mipmaps, and loading the read texture into
+ *  the next available texture slot in memory.
+ ***********************************************************/
+bool SceneManager::CreateGLTexture(const char* filename, std::string tag)
+{
+	int width = 0;
+	int height = 0;
+	int colorChannels = 0;
+	GLuint textureID = 0;
+
+	if (m_loadedTextures &gt;= MAX_TEXTURES)
+	{
+		std::cout &lt;&lt; &quot;Could not load image:&quot; &lt;&lt; filename &lt;&lt; &quot;, all &quot; &lt;&lt; MAX_TEXTURES &lt;&lt; &quot; texture slots are in use&quot; &lt;&lt; std::endl;
+		return false;
+	}
+
+	// indicate to always flip images vertically when loaded
+	stbi_set_flip_vertically_on_load(true);
+
+	// try to parse the image data from the specified image file
+	unsigned char* image = stbi_load(
+		filename,
+		&amp;width,
+		&amp;height,
+		&amp;colorChannels,
+		0);
+
+	// if the image was successfully read from the image file
+	if (image)
+	{
+		std::cout &lt;&lt; &quot;Successfully loaded image:&quot; &lt;&lt; filename &lt;&lt; &quot;, width:&quot; &lt;&lt; width &lt;&lt; &quot;, height:&quot; &lt;&lt; height &lt;&lt; &quot;, channels:&quot; &lt;&lt; colorChannels &lt;&lt; std::endl;
+
+		glGenTextures(1, &amp;textureID);
+		glBindTexture(GL_TEXTURE_2D, textureID);
+
+		// set the texture wrapping parameters
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+		// set texture filtering parameters
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+		// if the loaded image is in RGB format
+		if (colorChannels == 3)
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, image);
+		// if the loaded image is in RGBA format - it supports transparency
+		else if (colorChannels == 4)
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image);
+		else
+		{
+			std::cout &lt;&lt; &quot;Not implemented to handle image with &quot; &lt;&lt; colorChannels &lt;&lt; &quot; channels&quot; &lt;&lt; std::endl;
+
+			// free what was created so far so nothing is leaked
+			stbi_image_free(image);
+			glBindTexture(GL_TEXTURE_2D, 0);
+			glDeleteTextures(1, &amp;textureID);
+			return false;
+		}
+
+		// generate the texture mipmaps for mapping textures to lower resolutions
+		glGenerateMipmap(GL_TEXTURE_2D);
+
+		// free the image data from local memory
+		stbi_image_free(image);
+		glBindTexture(GL_TEXTURE_2D, 0); // Unbind the texture
+
+		// register the loaded texture and associate it with the special tag string
+		m_textureIDs[m_loadedTextures].ID = textureID;
+		m_textureIDs[m_loadedTextures].tag = tag;
+		m_loadedTextures++;
+
+		return true;
+	}
+
+	std::cout &lt;&lt; &quot;Could not load image:&quot; &lt;&lt; filename &lt;&lt; std::endl;
+
+	// Error loading the image
+	return false;
+}
+
+/***********************************************************
+ *  BindGLTextures()
+ *
+ *  This method is used for binding the loaded textures to
+ *  OpenGL texture memory slots.  There are up to 16 slots.
+ ***********************************************************/
+void SceneManager::BindGLTextures()
+{
+	for (int i = 0; i &lt; m_loadedTextures; i++)
+	{
+		// bind textures on corresponding texture units
+		glActiveTexture(GL_TEXTURE0 + i);
+		glBindTexture(GL_TEXTURE_2D, m_textureIDs[i].ID);
+	}
+}
+
+/***********************************************************
+ *  DestroyGLTextures()
+ *
+ *  This method is used for freeing the memory in all the
+ *  used texture memory slots.
+ ***********************************************************/
+void SceneManager::DestroyGLTextures()
+{
+	for (int i = 0; i &lt; m_loadedTextures; i++)
+	{
+		glDeleteTextures(1, &amp;m_textureIDs[i].ID);
+		m_textureIDs[i].ID = 0;
+	}
+	m_loadedTextures = 0;
+}
+
+/***********************************************************
+ *  FindTextureID()
+ *
+ *  This method is used for getting an ID for the previously
+ *  loaded texture bitmap associated with the passed in tag.
+ ***********************************************************/
+int SceneManager::FindTextureID(std::string tag)
+{
+	int textureID = -1;
+	int index = 0;
+	bool bFound = false;
+
+	while ((index &lt; m_loadedTextures) &amp;&amp; (bFound == false))
+	{
+		if (m_textureIDs[index].tag.compare(tag) == 0)
+		{
+			textureID = m_textureIDs[index].ID;
+			bFound = true;
+		}
+		else
+			index++;
+	}
+
+	return(textureID);
+}
+
+/***********************************************************
+ *  FindTextureSlot()
+ *
+ *  This method is used for getting a slot index for the previously
+ *  loaded texture bitmap associated with the passed in tag.
+ ***********************************************************/
+int SceneManager::FindTextureSlot(std::string tag)
+{
+	int textureSlot = -1;
+	int index = 0;
+	bool bFound = false;
+
+	while ((index &lt; m_loadedTextures) &amp;&amp; (bFound == false))
+	{
+		if (m_textureIDs[index].tag.compare(tag) == 0)
+		{
+			textureSlot = index;
+			bFound = true;
+		}
+		else
+			index++;
+	}
+
+	return(textureSlot);
+}
+
+/***********************************************************
+ *  FindMaterial()
+ *
+ *  This method is used for getting a material from the previously
+ *  defined materials list that is associated with the passed in tag.
+ ***********************************************************/
+bool SceneManager::FindMaterial(std::string tag, OBJECT_MATERIAL&amp; material)
+{
+	if (m_objectMaterials.size() == 0)
+	{
+		return(false);
+	}
+
+	int index = 0;
+	bool bFound = false;
+	while ((index &lt; m_objectMaterials.size()) &amp;&amp; (bFound == false))
+	{
+		if (m_objectMaterials[index].tag.compare(tag) == 0)
+		{
+			bFound = true;
+			material.diffuseColor = m_objectMaterials[index].diffuseColor;
+			material.specularColor = m_objectMaterials[index].specularColor;
+			material.shininess = m_objectMaterials[index].shininess;
+		}
+		else
+		{
+			index++;
+		}
+	}
+
+	return(bFound);
+}
+
+/***********************************************************
+ *  SetTransformations()
+ *
+ *  This method is used for setting the transform buffer
+ *  using the passed in transformation values.
+ ***********************************************************/
+void SceneManager::SetTransformations(
+	glm::vec3 scaleXYZ,
+	float XrotationDegrees,
+	float YrotationDegrees,
+	float ZrotationDegrees,
+	glm::vec3 positionXYZ)
+{
+	// variables for this method
+	glm::mat4 modelView;
+	glm::mat4 scale;
+	glm::mat4 rotationX;
+	glm::mat4 rotationY;
+	glm::mat4 rotationZ;
+	glm::mat4 translation;
+
+	// set the scale value in the transform buffer
+	scale = glm::scale(scaleXYZ);
+	// set the rotation values in the transform buffer
+	rotationX = glm::rotate(glm::radians(XrotationDegrees), glm::vec3(1.0f, 0.0f, 0.0f));
+	rotationY = glm::rotate(glm::radians(YrotationDegrees), glm::vec3(0.0f, 1.0f, 0.0f));
+	rotationZ = glm::rotate(glm::radians(ZrotationDegrees), glm::vec3(0.0f, 0.0f, 1.0f));
+	// set the translation value in the transform buffer
+	translation = glm::translate(positionXYZ);
+
+	modelView = translation * rotationZ * rotationY * rotationX * scale;
+
+	if (NULL != m_pShaderManager)
+	{
+		m_pShaderManager-&gt;setMat4Value(g_ModelName, modelView);
+	}
+}
+
+/***********************************************************
+ *  SetShaderColor()
+ *
+ *  This method is used for setting the passed in color
+ *  into the shader for the next draw command
+ ***********************************************************/
+void SceneManager::SetShaderColor(
+	float redColorValue,
+	float greenColorValue,
+	float blueColorValue,
+	float alphaValue)
+{
+	// variables for this method
+	glm::vec4 currentColor;
+
+	currentColor.r = redColorValue;
+	currentColor.g = greenColorValue;
+	currentColor.b = blueColorValue;
+	currentColor.a = alphaValue;
+
+	if (NULL != m_pShaderManager)
+	{
+		m_pShaderManager-&gt;setIntValue(g_UseTextureName, false);
+		m_pShaderManager-&gt;setVec4Value(g_ColorValueName, currentColor);
+	}
+}
+
+/***********************************************************
+ *  SetShaderTexture()
+ *
+ *  This method is used for setting the texture data
+ *  associated with the passed in ID into the shader.
+ ***********************************************************/
+void SceneManager::SetShaderTexture(
+	std::string textureTag)
+{
+	if (NULL != m_pShaderManager)
+	{
+		m_pShaderManager-&gt;setIntValue(g_UseTextureName, true);
+
+		int textureID = -1;
+		textureID = FindTextureSlot(textureTag);
+		m_pShaderManager-&gt;setSampler2DValue(g_TextureValueName, textureID);
+	}
+}
+
+/***********************************************************
+ *  SetTextureUVScale()
+ *
+ *  This method is used for setting the texture UV scale
+ *  values into the shader.
+ ***********************************************************/
+void SceneManager::SetTextureUVScale(float u, float v)
+{
+	if (NULL != m_pShaderManager)
+	{
+		m_pShaderManager-&gt;setVec2Value(&quot;UVscale&quot;, glm::vec2(u, v));
+	}
+}
+
+/***********************************************************
+ *  SetShaderMaterial()
+ *
+ *  This method is used for passing the material values
+ *  into the shader.
+ ***********************************************************/
+void SceneManager::SetShaderMaterial(
+	std::string materialTag)
+{
+	if ((NULL != m_pShaderManager) &amp;&amp; (m_objectMaterials.size() &gt; 0))
+	{
+		OBJECT_MATERIAL material;
+		bool bReturn = false;
+
+		bReturn = FindMaterial(materialTag, material);
+		if (bReturn == true)
+		{
+			m_pShaderManager-&gt;setVec3Value(&quot;material.diffuseColor&quot;, material.diffuseColor);
+			m_pShaderManager-&gt;setVec3Value(&quot;material.specularColor&quot;, material.specularColor);
+			m_pShaderManager-&gt;setFloatValue(&quot;material.shininess&quot;, material.shininess);
+		}
+	}
+}
+
+/**************************************************************/
+/*** STUDENTS CAN MODIFY the code in the methods BELOW for  ***/
+/*** preparing and rendering their own 3D replicated scenes.***/
+/*** Please refer to the code in the OpenGL sample project  ***/
+/*** for assistance.                                        ***/
+/**************************************************************/
+
+ /***********************************************************
+  *  DefineObjectMaterials()
+  *
+  *  This method is used for configuring the various material
+  *  settings for all of the objects within the 3D scene.
+  ***********************************************************/
+void SceneManager::DefineObjectMaterials() {
+
+	// Set a material for the figure with a tag, diffuse color, ambient &amp; specular color
+	OBJECT_MATERIAL figureMaterial;
+	figureMaterial.diffuseColor = glm::vec3(0.9f, 0.9f, 0.9f);
+	figureMaterial.specularColor = glm::vec3(0.1f, 0.1f, 0.1f);
+	figureMaterial.shininess = 4.0f;
+	figureMaterial.tag = &quot;figure&quot;;
+	m_objectMaterials.push_back(figureMaterial);
+}
+
+/***********************************************************
+ *  SetupSceneLights()
+ *
+ *  This method is called to add and configure the light
+ *  sources for the 3D scene.  There are up to 4 light sources.
+ ***********************************************************/
+void SceneManager::SetupSceneLights() {
+
+	// Setting light&#x27;s position, diffuse + ambient + specular color
+	m_pShaderManager-&gt;setVec3Value(&quot;pointLights[0].position&quot;, 0.0f, 6.0f, 0.0f);
+	m_pShaderManager-&gt;setVec3Value(&quot;pointLights[0].diffuse&quot;, 1.0f, 1.0f, 1.0f);
+	m_pShaderManager-&gt;setVec3Value(&quot;pointLights[0].specular&quot;, 0.6f, 0.6f, 0.6f);
+	m_pShaderManager-&gt;setVec3Value(&quot;pointLights[0].ambient&quot;, 0.5f, 0.5f, 0.5f);
+
+	// Set light to active
+	m_pShaderManager-&gt;setBoolValue(&quot;pointLights[0].bActive&quot;, true);
+
+	// Setting light&#x27;s position, diffuse + ambient + specular color
+	m_pShaderManager-&gt;setVec3Value(&quot;pointLights[1].position&quot;, 0.0f, 4.0f, -7.0f);
+	m_pShaderManager-&gt;setVec3Value(&quot;pointLights[1].diffuse&quot;, 0.08f, 0.095f, 0.1f);
+	m_pShaderManager-&gt;setVec3Value(&quot;pointLights[1].specular&quot;, 0.06f, 0.06f, 0.06f);
+	m_pShaderManager-&gt;setVec3Value(&quot;pointLights[1].ambient&quot;, 0.05f, 0.05f, 0.1f);
+
+	// Set light to active
+	m_pShaderManager-&gt;setBoolValue(&quot;pointLights[1].bActive&quot;, true);
+
+	// Tell shader to use custom lighting
+	m_pShaderManager-&gt;setBoolValue(g_UseLightingName, true);
+}
+
+/***********************************************************
+ *  PrepareScene()
+ *
+ *  This method is used for preparing the 3D scene by loading
+ *  the shapes, textures in memory to support the 3D scene
+ *  rendering
+ ***********************************************************/
+void SceneManager::PrepareScene()
+{
+	// define the materials and add the lights before drawing
+	DefineObjectMaterials();
+	SetupSceneLights();
+
+	m_basicMeshes-&gt;LoadPlaneMesh();
+	m_basicMeshes-&gt;LoadBoxMesh();
+
+	// meshes needed for the figure parts
+	m_basicMeshes-&gt;LoadCylinderMesh();
+	m_basicMeshes-&gt;LoadConeMesh();
+	m_basicMeshes-&gt;LoadPyramid4Mesh();
+	m_basicMeshes-&gt;LoadTaperedCylinderMesh();
+	m_basicMeshes-&gt;LoadSphereMesh();
+
+	// texture setup - every piece of the figure shares this one paper texture.
+	if (!CreateGLTexture(&quot;textures/paper.jpg&quot;, &quot;paper&quot;))
+	{
+		std::cout &lt;&lt; &quot;WARNING: the paper texture was not loaded, parts will use flat colors&quot; &lt;&lt; std::endl;
+	}
+	BindGLTextures();
+
+	// describe the scene as data, then check the data before it is drawn
+	DefineSceneParts();
+	ValidateSceneParts();
+}
+
+/***********************************************************
+ *  AddScenePart()
+ *
+ *  This method adds one part to the list of parts drawn in
+ *  the scene. Parts are drawn in the order they are added.
+ ***********************************************************/
+void SceneManager::AddScenePart(
+	const std::string&amp; name,
+	ShapeType shape,
+	glm::vec3 scale,
+	glm::vec3 rotationDegrees,
+	glm::vec3 position,
+	glm::vec4 color,
+	const std::string&amp; textureTag,
+	glm::vec2 uvScale,
+	const std::string&amp; materialTag)
+{
+	SCENE_PART part;
+	part.name = name;
+	part.shape = shape;
+	part.scale = scale;
+	part.rotationDegrees = rotationDegrees;
+	part.position = position;
+	part.color = color;
+	part.textureTag = textureTag;
+	part.uvScale = uvScale;
+	part.materialTag = materialTag;
+	m_sceneParts.push_back(part);
+}
+
+/***********************************************************
+ *  DefineSceneParts()
+ *
+ *  This method lists every part of the scene as data. To add
+ *  or change a piece of the figure, edit a line here. The
+ *  drawing code in RenderScene() does not need to change.
+ *
+ *  Each part is: name, shape, scale, rotation in degrees
+ *  (X, Y, Z), position, color, texture tag, texture UV scale,
+ *  and material tag.
+ *
+ *  --&gt; USE ORTHOGRAPHIC MODE TO VIEW MODEL (press o to switch) &lt;--
+ ***********************************************************/
+void SceneManager::DefineSceneParts()
+{
+	m_sceneParts.clear();
+
+	// the floor and the back wall
+	AddScenePart(&quot;Floor&quot;, ShapeType::Plane,
+		glm::vec3(20.0f, 1.0f, 10.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, -5.0f, 0.0f),
+		glm::vec4(1, 1, 1, 1), &quot;paper&quot;, glm::vec2(1.5f, 1.5f), &quot;figure&quot;);
+	AddScenePart(&quot;Back Wall&quot;, ShapeType::Plane,
+		glm::vec3(20.0f, 1.0f, 10.0f), glm::vec3(90.0f, 0.0f, 0.0f), glm::vec3(0.0f, 3.0f, -13.0f),
+		glm::vec4(1, 1, 1, 1), &quot;&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+
+	// Head
+	AddScenePart(&quot;Head&quot;, ShapeType::Sphere,
+		glm::vec3(0.38f, 0.42f, 0.38f), glm::vec3(0.0f, 0.0f, 27.0f), glm::vec3(2.32f, -2.44f, 0.00f),
+		glm::vec4(0.45f, 0.63f, 0.85f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Hair 1&quot;, ShapeType::Box,
+		glm::vec3(0.10f, 0.53f, 0.50f), glm::vec3(0.0f, 0.0f, -125.8f), glm::vec3(2.29f, -2.73f, 0.00f),
+		glm::vec4(0.24f, 0.37f, 0.56f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Hair 2&quot;, ShapeType::Box,
+		glm::vec3(0.10f, 0.44f, 0.50f), glm::vec3(0.0f, 0.0f, -45.0f), glm::vec3(2.65f, -2.65f, 0.00f),
+		glm::vec4(0.24f, 0.37f, 0.56f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Neck&quot;, ShapeType::TaperedCylinder,
+		glm::vec3(0.35f, 0.20f, 0.35f), glm::vec3(0.0f, 0.0f, -144.7f), glm::vec3(1.93f, -1.97f, 0.00f),
+		glm::vec4(0.38f, 0.55f, 0.77f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+
+	// Torso
+	AddScenePart(&quot;Upper Torso&quot;, ShapeType::Box,
+		glm::vec3(1.30f, 1.41f, 0.80f), glm::vec3(0.0f, 0.0f, -144.6f), glm::vec3(1.58f, -1.40f, 0.00f),
+		glm::vec4(0.20f, 0.32f, 0.50f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Upper Torso Knub&quot;, ShapeType::Pyramid4,
+		glm::vec3(0.70f, 0.26f, 0.70f), glm::vec3(0.0f, 0.0f, 33.7f), glm::vec3(1.10f, -0.70f, 0.00f),
+		glm::vec4(0.38f, 0.55f, 0.77f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Lower Torso&quot;, ShapeType::Box,
+		glm::vec3(0.90f, 1.58f, 0.70f), glm::vec3(0.0f, 0.0f, -45.0f), glm::vec3(0.71f, -0.08f, 0.00f),
+		glm::vec4(0.20f, 0.32f, 0.50f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+
+	// Left Arm
+	AddScenePart(&quot;Left Arm Connect&quot;, ShapeType::TaperedCylinder,
+		glm::vec3(0.50f, 0.42f, 0.50f), glm::vec3(0.0f, 0.0f, 113.6f), glm::vec3(0.52f, -2.74f, 0.00f),
+		glm::vec4(0.38f, 0.55f, 0.77f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Left Arm Knub&quot;, ShapeType::Pyramid4,
+		glm::vec3(0.70f, 0.24f, 0.70f), glm::vec3(0.0f, 0.0f, -53.1f), glm::vec3(0.62f, -2.67f, 0.00f),
+		glm::vec4(0.38f, 0.55f, 0.77f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Left Arm 1&quot;, ShapeType::Cylinder,
+		glm::vec3(0.25f, 0.44f, 0.35f), glm::vec3(0.0f, 0.0f, 130.6f), glm::vec3(0.10f, -2.88f, 0.00f),
+		glm::vec4(0.31f, 0.47f, 0.69f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Left Arm 2&quot;, ShapeType::Cylinder,
+		glm::vec3(0.20f, 0.73f, 0.35f), glm::vec3(0.0f, 0.0f, -166.9f), glm::vec3(-0.16f, -3.04f, 0.00f),
+		glm::vec4(0.31f, 0.47f, 0.69f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Left Hand&quot;, ShapeType::Box,
+		glm::vec3(0.40f, 0.62f, 0.50f), glm::vec3(0.0f, 0.0f, -149.9f), glm::vec3(0.11f, -4.06f, 0.00f),
+		glm::vec4(0.20f, 0.32f, 0.50f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+
+	// Right Arm
+	AddScenePart(&quot;Right Arm Knub&quot;, ShapeType::Pyramid4,
+		glm::vec3(0.70f, 0.24f, 0.70f), glm::vec3(0.0f, 0.0f, 117.9f), glm::vec3(3.19f, -0.78f, 0.00f),
+		glm::vec4(0.38f, 0.55f, 0.77f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Right Arm 1&quot;, ShapeType::Cylinder,
+		glm::vec3(0.20f, 0.59f, 0.20f), glm::vec3(0.0f, 0.0f, 21.4f), glm::vec3(3.56f, -0.90f, 0.00f),
+		glm::vec4(0.31f, 0.47f, 0.69f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Right Arm 2&quot;, ShapeType::Cylinder,
+		glm::vec3(0.35f, 0.51f, 0.35f), glm::vec3(0.0f, 0.0f, -152.2f), glm::vec3(3.09f, 0.08f, 0.00f),
+		glm::vec4(0.31f, 0.47f, 0.69f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Right Hand&quot;, ShapeType::Box,
+		glm::vec3(0.40f, 0.40f, 0.30f), glm::vec3(0.0f, 0.0f, -146.3f), glm::vec3(3.19f, -0.14f, 0.40f),
+		glm::vec4(0.20f, 0.32f, 0.50f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+
+	// Left Leg
+	AddScenePart(&quot;Left Leg 1&quot;, ShapeType::Cylinder,
+		glm::vec3(0.35f, 0.90f, 0.35f), glm::vec3(0.0f, 0.0f, -93.7f), glm::vec3(-0.75f, -1.39f, 0.00f),
+		glm::vec4(0.31f, 0.47f, 0.69f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Left Leg 2&quot;, ShapeType::Cylinder,
+		glm::vec3(0.35f, 1.03f, 0.35f), glm::vec3(0.0f, 0.0f, -6.6f), glm::vec3(0.09f, -1.57f, 0.00f),
+		glm::vec4(0.31f, 0.47f, 0.69f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Left Leg To Foot Connect&quot;, ShapeType::TaperedCylinder,
+		glm::vec3(0.50f, 0.20f, 0.50f), glm::vec3(0.0f, 0.0f, 89.0f), glm::vec3(-0.75f, -1.41f, 0.00f),
+		glm::vec4(0.38f, 0.55f, 0.77f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Left Foot&quot;, ShapeType::Cone,
+		glm::vec3(0.40f, 1.78f, 0.40f), glm::vec3(0.0f, 0.0f, -165.1f), glm::vec3(-1.27f, -1.08f, 0.00f),
+		glm::vec4(0.20f, 0.32f, 0.50f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+
+	// Right Leg
+	AddScenePart(&quot;Right Leg&quot;, ShapeType::Cylinder,
+		glm::vec3(0.50f, 1.14f, 0.50f), glm::vec3(0.0f, 0.0f, 23.4f), glm::vec3(-0.26f, 3.03f, 0.00f),
+		glm::vec4(0.31f, 0.47f, 0.69f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Right Leg Knub&quot;, ShapeType::Pyramid4,
+		glm::vec3(1.00f, 0.23f, 1.00f), glm::vec3(0.0f, 0.0f, -156.0f), glm::vec3(-0.19f, 2.93f, 0.00f),
+		glm::vec4(0.38f, 0.55f, 0.77f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Right Leg To Foot Connect&quot;, ShapeType::TaperedCylinder,
+		glm::vec3(0.50f, 0.20f, 0.50f), glm::vec3(0.0f, 0.0f, 21.0f), glm::vec3(-0.77f, 4.05f, 0.00f),
+		glm::vec4(0.38f, 0.55f, 0.77f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+	AddScenePart(&quot;Right Foot&quot;, ShapeType::Cone,
+		glm::vec3(0.40f, 1.71f, 0.40f), glm::vec3(0.0f, 0.0f, -80.0f), glm::vec3(-1.18f, 4.42f, 0.00f),
+		glm::vec4(0.20f, 0.32f, 0.50f, 1.0f), &quot;paper&quot;, glm::vec2(1.0f, 1.0f), &quot;figure&quot;);
+}
+
+/***********************************************************
+ *  ValidateSceneParts()
+ *
+ *  This method checks the data for every part before it is
+ *  drawn. A part with a number that is not valid, or with a
+ *  scale of zero, is removed. A part that names a texture or
+ *  material that was not loaded still draws, but without that
+ *  texture or material, and a message is printed.
+ ***********************************************************/
+void SceneManager::ValidateSceneParts()
+{
+	std::vector&lt;SCENE_PART&gt; validParts;
+	std::vector&lt;std::string&gt; missingTextures;
+
+	for (SCENE_PART part : m_sceneParts)
+	{
+		// numbers that are not valid would break the transformation matrix
+		if (!AllFinite(part.scale) || !AllFinite(part.rotationDegrees) ||
+			!AllFinite(part.position) || !AllFinite(part.color) ||
+			!AllFinite(part.uvScale))
+		{
+			std::cout &lt;&lt; &quot;WARNING: removed part &#x27;&quot; &lt;&lt; part.name &lt;&lt; &quot;&#x27; because it has an invalid number&quot; &lt;&lt; std::endl;
+			continue;
+		}
+
+		// a scale of zero on any axis makes the part flat or invisible
+		if ((part.scale.x == 0.0f) || (part.scale.y == 0.0f) || (part.scale.z == 0.0f))
+		{
+			std::cout &lt;&lt; &quot;WARNING: removed part &#x27;&quot; &lt;&lt; part.name &lt;&lt; &quot;&#x27; because its scale is zero&quot; &lt;&lt; std::endl;
+			continue;
+		}
+
+		// fall back to the flat color when the texture is missing
+		if ((!part.textureTag.empty()) &amp;&amp; (FindTextureSlot(part.textureTag) &lt; 0))
+		{
+			// print the message once per missing texture, not once per part
+			bool bAlreadyReported = false;
+			for (const std::string&amp; tag : missingTextures)
+			{
+				if (tag == part.textureTag)
+				{
+					bAlreadyReported = true;
+				}
+			}
+			if (!bAlreadyReported)
+			{
+				std::cout &lt;&lt; &quot;WARNING: texture &#x27;&quot; &lt;&lt; part.textureTag &lt;&lt; &quot;&#x27; is not loaded&quot; &lt;&lt; std::endl;
+				missingTextures.push_back(part.textureTag);
+			}
+			part.textureTag = &quot;&quot;;
+		}
+
+		// draw without a material when the material is missing
+		OBJECT_MATERIAL material;
+		if ((!part.materialTag.empty()) &amp;&amp; (!FindMaterial(part.materialTag, material)))
+		{
+			std::cout &lt;&lt; &quot;WARNING: part &#x27;&quot; &lt;&lt; part.name &lt;&lt; &quot;&#x27; uses material &#x27;&quot; &lt;&lt; part.materialTag &lt;&lt; &quot;&#x27; which is not defined&quot; &lt;&lt; std::endl;
+			part.materialTag = &quot;&quot;;
+		}
+
+		validParts.push_back(part);
+	}
+
+	m_sceneParts = validParts;
+}
+
+/***********************************************************
+ *  DrawShape()
+ *
+ *  This method draws one of the basic shapes using whatever
+ *  transformations were last set.
+ ***********************************************************/
+void SceneManager::DrawShape(ShapeType shape)
+{
+	switch (shape)
+	{
+	case ShapeType::Plane:			m_basicMeshes-&gt;DrawPlaneMesh(); break;
+	case ShapeType::Box:			m_basicMeshes-&gt;DrawBoxMesh(); break;
+	case ShapeType::Cylinder:		m_basicMeshes-&gt;DrawCylinderMesh(); break;
+	case ShapeType::Cone:			m_basicMeshes-&gt;DrawConeMesh(); break;
+	case ShapeType::Pyramid4:		m_basicMeshes-&gt;DrawPyramid4Mesh(); break;
+	case ShapeType::TaperedCylinder:	m_basicMeshes-&gt;DrawTaperedCylinderMesh(); break;
+	case ShapeType::Sphere:			m_basicMeshes-&gt;DrawSphereMesh(); break;
+	}
+}
+
+/***********************************************************
+ *  DrawScenePart()
+ *
+ *  This method sets the transformation, color, texture, and
+ *  material for one part and then draws it. The order of the
+ *  steps matters: setting a color turns the texture off, so
+ *  the texture is set after the color.
+ ***********************************************************/
+void SceneManager::DrawScenePart(const SCENE_PART&amp; part)
+{
+	// set the scale, rotation, and position of the part
+	SetTransformations(
+		part.scale,
+		part.rotationDegrees.x,
+		part.rotationDegrees.y,
+		part.rotationDegrees.z,
+		part.position);
+
+	// set the color (this also turns the texture off)
+	SetShaderColor(part.color.r, part.color.g, part.color.b, part.color.a);
+
+	// turn the texture back on when the part has one
+	if (!part.textureTag.empty())
+	{
+		SetShaderTexture(part.textureTag);
+		SetTextureUVScale(part.uvScale.x, part.uvScale.y);
+	}
+
+	// set the shader material for the part
+	if (!part.materialTag.empty())
+	{
+		SetShaderMaterial(part.materialTag);
+	}
+
+	// draw the shape with the values set above
+	DrawShape(part.shape);
+}
+
+/***********************************************************
+ *  RenderScene()
+ *
+ *  This method is used for rendering the 3D scene by
+ *  drawing every part in the list of scene parts
+ ***********************************************************/
+void SceneManager::RenderScene()
+{
+	for (const SCENE_PART&amp; part : m_sceneParts)
+	{
+		DrawScenePart(part);
+	}
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

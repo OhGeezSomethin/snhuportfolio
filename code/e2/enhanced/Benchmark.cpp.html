@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark.cpp (enhanced) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../index.html">Self Assessment</a><a href="../../../enhancement1.html">Enhancement One</a><a href="../../../enhancement2.html">Enhancement Two</a><a href="../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../enhancement2.html">Back to Enhancement Two</a></p><h1>Benchmark.cpp</h1><p>Enhanced version. Path: Benchmark.cpp</p><pre><code class="language-cpp">// Benchmark.cpp
+// Compares the original vector based storage (linear search, a sort on every print,
+// and a list search for each prerequisite check) with the CourseTree (AVL tree) and
+// a hash set. It also checks that both versions give the same sorted course list.
+//
+// Build in release mode (optimized) for meaningful times:
+//   g++ -std=c++17 -O2 Benchmark.cpp -o benchmark
+
+#include &lt;algorithm&gt;
+#include &lt;chrono&gt;
+#include &lt;cmath&gt;
+#include &lt;cstdio&gt;
+#include &lt;iostream&gt;
+#include &lt;random&gt;
+#include &lt;string&gt;
+#include &lt;unordered_set&gt;
+#include &lt;vector&gt;
+
+#include &quot;CourseTree.h&quot;
+
+using namespace std;
+using Clock = chrono::steady_clock;
+
+// Milliseconds since the given start time
+static double msSince(Clock::time_point start) {
+    return chrono::duration&lt;double, milli&gt;(Clock::now() - start).count();
+}
+
+// ----- The original vector approach, copied from the first version of the program -----
+
+// Linear search that lowercases both numbers on every comparison
+static const Course* vectorSearch(const vector&lt;Course&gt;&amp; courses, string courseNumber) {
+    transform(courseNumber.begin(), courseNumber.end(), courseNumber.begin(), ::tolower);
+    for (const auto&amp; course : courses) {
+        string current = course.courseNumber;
+        transform(current.begin(), current.end(), current.begin(), ::tolower);
+        if (current == courseNumber) {
+            return &amp;course;
+        }
+    }
+    return nullptr;
+}
+
+// Prerequisite check by searching a list of every course number
+static bool vectorHasNumber(const vector&lt;string&gt;&amp; numbers, const string&amp; number) {
+    return find(numbers.begin(), numbers.end(), number) != numbers.end();
+}
+
+// Copies and sorts the courses, then visits each one (the original print method)
+static size_t vectorPrintAll(const vector&lt;Course&gt;&amp; courses) {
+    vector&lt;Course&gt; sorted = courses;
+    sort(sorted.begin(), sorted.end(),
+        [](const Course&amp; a, const Course&amp; b) { return a.courseNumber &lt; b.courseNumber; });
+    size_t chars = 0;
+    for (const auto&amp; course : sorted) {
+        chars += course.courseNumber.size() + course.courseTitle.size();
+    }
+    return chars;
+}
+
+// Builds a course number such as CS000042 (the same width keeps text order and number order equal)
+static string makeNumber(int n) {
+    char buffer[16];
+    snprintf(buffer, sizeof(buffer), &quot;CS%06d&quot;, n);
+    return buffer;
+}
+
+static void runSize(int n, bool sortedInput) {
+    mt19937 rng(12345);
+
+    // Build the course data
+    vector&lt;int&gt; ids(n);
+    for (int i = 0; i &lt; n; i++) ids[i] = i;
+    if (!sortedInput) shuffle(ids.begin(), ids.end(), rng);
+
+    vector&lt;Course&gt; courses;
+    courses.reserve(n);
+    for (int id : ids) {
+        Course c;
+        c.courseNumber = makeNumber(id);
+        c.courseTitle = &quot;Course &quot; + to_string(id);
+        courses.push_back(c);
+    }
+
+    // 1,000 course numbers to look up and 1,000 prerequisite numbers to check
+    const int checks = 1000;
+    uniform_int_distribution&lt;int&gt; pick(0, n - 1);
+    vector&lt;string&gt; targets;
+    for (int i = 0; i &lt; checks; i++) targets.push_back(makeNumber(pick(rng)));
+
+    // Vector version
+    vector&lt;string&gt; allNumbers;
+    for (const auto&amp; c : courses) allNumbers.push_back(c.courseNumber);
+
+    auto t = Clock::now();
+    size_t vecFound = 0;
+    for (const auto&amp; target : targets) if (vectorHasNumber(allNumbers, target)) vecFound++;
+    double vecPrereq = msSince(t);
+
+    t = Clock::now();
+    for (const auto&amp; target : targets) if (vectorSearch(courses, target)) vecFound++;
+    double vecLookup = msSince(t);
+
+    t = Clock::now();
+    size_t vecChars = vectorPrintAll(courses);
+    double vecPrint = msSince(t);
+
+    // Tree and hash set version
+    t = Clock::now();
+    CourseTree tree;
+    for (const auto&amp; c : courses) tree.insert(c);
+    double treeBuild = msSince(t);
+
+    unordered_set&lt;string&gt; numberSet;
+    for (const auto&amp; c : courses) numberSet.insert(makeKey(c.courseNumber));
+
+    t = Clock::now();
+    size_t treeFound = 0;
+    for (const auto&amp; target : targets) if (numberSet.count(makeKey(target))) treeFound++;
+    double setPrereq = msSince(t);
+
+    t = Clock::now();
+    for (const auto&amp; target : targets) if (tree.find(target)) treeFound++;
+    double treeLookup = msSince(t);
+
+    t = Clock::now();
+    size_t treeChars = 0;
+    tree.inOrder([&amp;](const Course&amp; c) { treeChars += c.courseNumber.size() + c.courseTitle.size(); });
+    double treePrint = msSince(t);
+
+    // Correctness check: both versions find the same courses and list the same courses
+    bool sameLookups = (vecFound == treeFound);
+    bool sameList = (vecChars == treeChars) &amp;&amp; (tree.size() == courses.size());
+    vector&lt;string&gt; inOrderNumbers;
+    tree.inOrder([&amp;](const Course&amp; c) { inOrderNumbers.push_back(c.courseNumber); });
+    bool sortedOrder = is_sorted(inOrderNumbers.begin(), inOrderNumbers.end());
+
+    printf(&quot;\n%d courses, %s order\n&quot;, n, sortedInput ? &quot;sorted&quot; : &quot;random&quot;);
+    printf(&quot;  %-34s %12s %12s\n&quot;, &quot;Operation&quot;, &quot;Vector (ms)&quot;, &quot;Tree (ms)&quot;);
+    printf(&quot;  %-34s %12.3f %12.3f   (tree column: hash set)\n&quot;, &quot;1,000 prerequisite checks&quot;, vecPrereq, setPrereq);
+    printf(&quot;  %-34s %12.3f %12.3f\n&quot;, &quot;1,000 course lookups&quot;, vecLookup, treeLookup);
+    printf(&quot;  %-34s %12.3f %12.3f\n&quot;, &quot;Print all in order (no output)&quot;, vecPrint, treePrint);
+    printf(&quot;  %-34s %12s %12.3f\n&quot;, &quot;Build the tree (n inserts)&quot;, &quot;n/a&quot;, treeBuild);
+    printf(&quot;  Tree height: %d (a perfectly balanced tree needs %d)\n&quot;, tree.height(), (int)ceil(log2(n + 1)));
+    printf(&quot;  Checks: same lookups %s, same list %s, in order %s\n&quot;,
+        sameLookups ? &quot;PASS&quot; : &quot;FAIL&quot;, sameList ? &quot;PASS&quot; : &quot;FAIL&quot;, sortedOrder ? &quot;PASS&quot; : &quot;FAIL&quot;);
+}
+
+int main() {
+    cout &lt;&lt; &quot;Vector (original) versus tree and hash set (enhanced)&quot; &lt;&lt; endl;
+    for (int n : { 1000, 10000, 100000 }) {
+        runSize(n, false);
+    }
+    // Sorted input is the case that breaks a plain binary search tree
+    runSize(100000, true);
+    return 0;
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>

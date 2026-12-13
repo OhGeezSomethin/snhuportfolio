@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DatabaseHelper.java (original) | Mustapha Willison</title>
+<link rel="stylesheet" href="../../../../../../../../../../assets/style.css">
+
+</head><body>
+<header class="site"><h1>Mustapha Willison</h1><p>Computer Science ePortfolio, Southern New Hampshire University</p></header>
+<nav class="main" aria-label="Portfolio sections"><a href="../../../../../../../../../../index.html">Self Assessment</a><a href="../../../../../../../../../../enhancement1.html">Enhancement One</a><a href="../../../../../../../../../../enhancement2.html">Enhancement Two</a><a href="../../../../../../../../../../enhancement3.html">Enhancement Three</a></nav>
+<main>
+<p class="crumb"><a href="../../../../../../../../../../enhancement3.html">Back to Enhancement Three</a></p><h1>DatabaseHelper.java</h1><p>Original version. Path: app/src/main/java/com/mobile2app/weighttracker/DatabaseHelper.java</p><pre><code class="language-java">package com.mobile2app.weighttracker;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// Creates the SQLite database and holds every query the app needs.
+// Three tables: users (logins), weights (daily entries), goals (one goal per user).
+public class DatabaseHelper extends SQLiteOpenHelper {
+
+    private static final String DATABASE_NAME = &quot;weight_tracker.db&quot;;
+    private static final int DATABASE_VERSION = 1;
+
+    // Table and column names
+    private static final String TABLE_USERS = &quot;users&quot;;
+    private static final String TABLE_WEIGHTS = &quot;weights&quot;;
+    private static final String TABLE_GOALS = &quot;goals&quot;;
+    private static final String COL_ID = &quot;id&quot;;
+    private static final String COL_USERNAME = &quot;username&quot;;
+    private static final String COL_SALT = &quot;salt&quot;;
+    private static final String COL_PASSWORD_HASH = &quot;password_hash&quot;;
+    private static final String COL_PHONE = &quot;phone&quot;;
+    private static final String COL_USER_ID = &quot;user_id&quot;;
+    private static final String COL_DATE = &quot;date&quot;;
+    private static final String COL_WEIGHT = &quot;weight&quot;;
+    private static final String COL_GOAL_WEIGHT = &quot;goal_weight&quot;;
+
+    public DatabaseHelper(Context context) {
+        super(context, DATABASE_NAME, null, DATABASE_VERSION);
+    }
+
+    @Override
+    public void onCreate(SQLiteDatabase db) {
+        db.execSQL(&quot;CREATE TABLE &quot; + TABLE_USERS + &quot; (&quot;
+                + COL_ID + &quot; INTEGER PRIMARY KEY AUTOINCREMENT, &quot;
+                + COL_USERNAME + &quot; TEXT UNIQUE NOT NULL, &quot;
+                + COL_SALT + &quot; TEXT NOT NULL, &quot;
+                + COL_PASSWORD_HASH + &quot; TEXT NOT NULL, &quot;
+                + COL_PHONE + &quot; TEXT)&quot;);
+
+        db.execSQL(&quot;CREATE TABLE &quot; + TABLE_WEIGHTS + &quot; (&quot;
+                + COL_ID + &quot; INTEGER PRIMARY KEY AUTOINCREMENT, &quot;
+                + COL_USER_ID + &quot; INTEGER NOT NULL, &quot;
+                + COL_DATE + &quot; TEXT NOT NULL, &quot;
+                + COL_WEIGHT + &quot; REAL NOT NULL)&quot;);
+
+        db.execSQL(&quot;CREATE TABLE &quot; + TABLE_GOALS + &quot; (&quot;
+                + COL_USER_ID + &quot; INTEGER PRIMARY KEY, &quot;
+                + COL_GOAL_WEIGHT + &quot; REAL NOT NULL)&quot;);
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        // Only one version exists so far. Rebuild the tables if the version ever changes.
+        db.execSQL(&quot;DROP TABLE IF EXISTS &quot; + TABLE_USERS);
+        db.execSQL(&quot;DROP TABLE IF EXISTS &quot; + TABLE_WEIGHTS);
+        db.execSQL(&quot;DROP TABLE IF EXISTS &quot; + TABLE_GOALS);
+        onCreate(db);
+    }
+
+    // ---------- Users ----------
+
+    // Saves a new login. Returns the new user id, or -1 if the username is already taken.
+    public long createUser(String username, String password) {
+        String salt = PasswordHasher.generateSalt();
+        ContentValues values = new ContentValues();
+        values.put(COL_USERNAME, username);
+        values.put(COL_SALT, salt);
+        values.put(COL_PASSWORD_HASH, PasswordHasher.hash(password, salt));
+        return getWritableDatabase().insert(TABLE_USERS, null, values);
+    }
+
+    // Checks a username and password. Returns the user id, or -1 if they do not match.
+    public long checkLogin(String username, String password) {
+        try (Cursor cursor = getReadableDatabase().query(TABLE_USERS,
+                new String[]{COL_ID, COL_SALT, COL_PASSWORD_HASH},
+                COL_USERNAME + &quot; = ?&quot;, new String[]{username}, null, null, null)) {
+            if (cursor.moveToFirst()) {
+                String salt = cursor.getString(1);
+                String savedHash = cursor.getString(2);
+                if (savedHash.equals(PasswordHasher.hash(password, salt))) {
+                    return cursor.getLong(0);
+                }
+            }
+        }
+        return -1;
+    }
+
+    // Saves the phone number used for SMS alerts.
+    public void savePhone(long userId, String phone) {
+        ContentValues values = new ContentValues();
+        values.put(COL_PHONE, phone);
+        getWritableDatabase().update(TABLE_USERS, values, COL_ID + &quot; = ?&quot;,
+                new String[]{String.valueOf(userId)});
+    }
+
+    // Returns the saved phone number, or an empty string if none is saved.
+    public String getPhone(long userId) {
+        try (Cursor cursor = getReadableDatabase().query(TABLE_USERS,
+                new String[]{COL_PHONE}, COL_ID + &quot; = ?&quot;,
+                new String[]{String.valueOf(userId)}, null, null, null)) {
+            if (cursor.moveToFirst() &amp;&amp; !cursor.isNull(0)) {
+                return cursor.getString(0);
+            }
+        }
+        return &quot;&quot;;
+    }
+
+    // ---------- Weights (Create, Read, Update, Delete) ----------
+
+    // Create: adds a new daily weight for a user.
+    public void addWeight(long userId, String date, double weight) {
+        ContentValues values = new ContentValues();
+        values.put(COL_USER_ID, userId);
+        values.put(COL_DATE, date);
+        values.put(COL_WEIGHT, weight);
+        getWritableDatabase().insert(TABLE_WEIGHTS, null, values);
+    }
+
+    // Read: returns all of a user&#x27;s entries, newest first.
+    public List&lt;WeightEntry&gt; getWeights(long userId) {
+        List&lt;WeightEntry&gt; entries = new ArrayList&lt;&gt;();
+        try (Cursor cursor = getReadableDatabase().query(TABLE_WEIGHTS,
+                new String[]{COL_ID, COL_DATE, COL_WEIGHT}, COL_USER_ID + &quot; = ?&quot;,
+                new String[]{String.valueOf(userId)}, null, null, COL_ID + &quot; DESC&quot;)) {
+            while (cursor.moveToNext()) {
+                entries.add(new WeightEntry(cursor.getLong(0), cursor.getString(1),
+                        cursor.getDouble(2)));
+            }
+        }
+        return entries;
+    }
+
+    // Update: changes the date and weight of one entry.
+    public void updateWeight(long entryId, String date, double weight) {
+        ContentValues values = new ContentValues();
+        values.put(COL_DATE, date);
+        values.put(COL_WEIGHT, weight);
+        getWritableDatabase().update(TABLE_WEIGHTS, values, COL_ID + &quot; = ?&quot;,
+                new String[]{String.valueOf(entryId)});
+    }
+
+    // Delete: removes one entry.
+    public void deleteWeight(long entryId) {
+        getWritableDatabase().delete(TABLE_WEIGHTS, COL_ID + &quot; = ?&quot;,
+                new String[]{String.valueOf(entryId)});
+    }
+
+    // ---------- Goal weight ----------
+
+    // Saves the goal weight. Replaces the old goal if the user already has one.
+    public void setGoal(long userId, double goalWeight) {
+        ContentValues values = new ContentValues();
+        values.put(COL_USER_ID, userId);
+        values.put(COL_GOAL_WEIGHT, goalWeight);
+        getWritableDatabase().insertWithOnConflict(TABLE_GOALS, null, values,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    // Returns the goal weight, or null if the user has not set one.
+    public Double getGoal(long userId) {
+        try (Cursor cursor = getReadableDatabase().query(TABLE_GOALS,
+                new String[]{COL_GOAL_WEIGHT}, COL_USER_ID + &quot; = ?&quot;,
+                new String[]{String.valueOf(userId)}, null, null, null)) {
+            if (cursor.moveToFirst()) {
+                return cursor.getDouble(0);
+            }
+        }
+        return null;
+    }
+}
+</code></pre>
+</main>
+<footer>Computer Science Capstone, CS 499</footer>
+
+</body></html>
